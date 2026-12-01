@@ -17,7 +17,8 @@ class Settings(BaseSettings):
 
     jwt_secret_key: str = "dev-only-insecure-secret-change-in-production-32bytes"
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 480
+    jwt_expire_minutes: int = 30
+    refresh_expire_days: int = 7
 
     sensor_shared_secret: str = "dev-sensor-shared-secret-change-me"
     controller_token: str = "dev-controller-token-change-me"
