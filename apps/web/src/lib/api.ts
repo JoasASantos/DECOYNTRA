@@ -71,7 +71,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
   } catch {
     throw new ApiError(0, "The control plane is unreachable. Check your connection; requests retry automatically.");
   }
-  if (resp.status === 401 && !retried && !path.startsWith("/auth/")) {
+  // Only credential-exchange calls skip the silent refresh; /auth/me must refresh, it runs at every page load.
+  const noRefresh = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"].some((p) => path.startsWith(p));
+  if (resp.status === 401 && !retried && !noRefresh) {
     if (await refreshSession()) {
       return apiFetch<T>(path, init, true);
     }

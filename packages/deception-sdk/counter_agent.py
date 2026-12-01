@@ -41,6 +41,8 @@ class CounterAgentPolicy:
     tarpit_max_ms: int = 6000
     maze: bool = True
     canaries: bool = True
+    # Engage without any fingerprint when a non-browser client paces like an agent (finds customised/unknown agents).
+    behavior_trigger: bool = False
 
     @classmethod
     def from_config(cls, raw: dict[str, Any] | None) -> "CounterAgentPolicy":
@@ -55,12 +57,14 @@ class CounterAgentPolicy:
             tarpit_max_ms=max(0, min(int(raw.get("tarpit_max_ms", 6000)), 15000)),
             maze=bool(raw.get("maze", True)),
             canaries=bool(raw.get("canaries", True)),
+            behavior_trigger=bool(raw.get("behavior_trigger", False)),
         )
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "mode": self.mode, "trigger_tier": self.trigger_tier, "tarpit": self.tarpit, "tarpit_base_ms": self.tarpit_base_ms,
             "tarpit_max_ms": self.tarpit_max_ms, "maze": self.maze, "canaries": self.canaries,
+            "behavior_trigger": self.behavior_trigger,
         }
 
 
@@ -88,7 +92,8 @@ class SessionMemory:
         self._data: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
     def touch(self, key: str) -> dict[str, Any]:
-        item = self._data.pop(key, None) or {"requests": 0, "engaged": False, "links": set()}
+        item = self._data.pop(key, None) or {"requests": 0, "engaged": False, "links": set(), "gaps": [], "last": None,
+                                             "browser_hits": 0}
         item["requests"] += 1
         self._data[key] = item
         while len(self._data) > self.capacity:
@@ -115,12 +120,37 @@ def find_canaries(*haystacks: str) -> list[str]:
     return found[:20]
 
 
-def should_engage(policy: CounterAgentPolicy, best_tier: str | None, already_engaged: bool) -> bool:
+BROWSER_MARKERS = ("sec-fetch-mode", "sec-fetch-site", "sec-ch-ua", "accept-language")
+
+
+def observe_pacing(state: dict[str, Any], now_s: float, header_names: set[str]) -> None:
+    """Track per-session timing and client type in the sensor's bounded session memory."""
+    if state.get("last") is not None:
+        gaps = state["gaps"]
+        gaps.append(max(0.0, now_s - state["last"]))
+        del gaps[:-20]
+    state["last"] = now_s
+    if sum(1 for m in BROWSER_MARKERS if m in header_names) >= 2:
+        state["browser_hits"] += 1
+
+
+def agentic_pacing(state: dict[str, Any]) -> bool:
+    """Non-browser client, at least 3 requests, median gap 1–30 s: deliberate, tool-driven exploration."""
+    gaps = state.get("gaps") or []
+    if state.get("requests", 0) < 3 or len(gaps) < 2 or state.get("browser_hits", 0) > 0:
+        return False
+    median = sorted(gaps)[len(gaps) // 2]
+    return 1.0 <= median <= 30.0
+
+
+def should_engage(policy: CounterAgentPolicy, best_tier: str | None, already_engaged: bool, state: dict[str, Any] | None = None) -> bool:
     if policy.mode != "engage":
         return False
     if already_engaged:  # once a session is recognised, keep the fiction consistent for every later request
         return True
-    return best_tier is not None and TIER_RANK.get(best_tier, 9) <= TIER_RANK[policy.trigger_tier]
+    if best_tier is not None and TIER_RANK.get(best_tier, 9) <= TIER_RANK[policy.trigger_tier]:
+        return True
+    return bool(policy.behavior_trigger and state is not None and agentic_pacing(state))
 
 
 def tarpit_delay_ms(policy: CounterAgentPolicy, session_requests: int, seed: bytes) -> int:

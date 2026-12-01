@@ -114,6 +114,7 @@ export const PAGES: Record<string, LazyExoticComponent<ComponentType<any>>> = {
   AuditLogsPage: named(() => import("./pages/OperationsPages"), "AuditLogsPage"),
   ReportsAndSettingsPage: named(() => import("./pages/OperationsPages"), "ReportsAndSettingsPage"),
   CodeDeceptionPage: named(() => import("./pages/CodeDeceptionPage"), "CodeDeceptionPage"),
+  ValidationPage: named(() => import("./pages/ValidationPage"), "ValidationPage"),
   AdaptiveDeceptionPage: named(() => import("./pages/AdaptiveDeceptionPage"), "AdaptiveDeceptionPage"),
   PlannedModulePage: named(() => import("./pages/OperationsPages"), "PlannedModulePage"),
 };

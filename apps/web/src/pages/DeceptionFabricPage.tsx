@@ -37,6 +37,7 @@ function lifecycleDot(a: DeceptionAsset) {
 
 const DEFAULT_CA: CounterAgentConfig = {
   mode: "engage", trigger_tier: "T1", tarpit: true, tarpit_base_ms: 600, tarpit_max_ms: 6000, maze: true, canaries: true,
+  behavior_trigger: false,
 };
 
 function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose: () => void }) {
@@ -99,6 +100,21 @@ function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose:
             <option value="T1">T1 (framework)</option>
             <option value="T2">T2 (technique)</option>
           </Select>
+        </label>
+        <label className={cn("flex items-start gap-2.5 text-[13px]", !engage && "opacity-50")}>
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            disabled={!engage}
+            checked={!!cfg.behavior_trigger}
+            onChange={(e) => setCfg({ ...cfg, behavior_trigger: e.target.checked })}
+          />
+          <span>
+            Also engage by behaviour
+            <span className="block text-[12px] text-[var(--text-muted)]">
+              Non-browser clients pacing like an agent are engaged without a fingerprint. Catches customised agents.
+            </span>
+          </span>
         </label>
         <div className="grid gap-2 sm:grid-cols-3">
           {toggle("tarpit", "Tarpit", "Slow every response to burn the agent's time.")}

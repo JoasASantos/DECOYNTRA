@@ -433,3 +433,20 @@ class DeceptionAdaptation(Base):
     applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reverted_by_adaptation: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class BenchmarkRun(Base):
+    """One execution of the Autonomous Adversary Benchmark (reproducible from its version and seeds)."""
+
+    __tablename__ = "benchmark_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    benchmark_version: Mapped[str] = mapped_column(String(24), nullable=False)
+    behavior_model_version: Mapped[str] = mapped_column(String(48), nullable=False)
+    seeds: Mapped[int] = mapped_column(Integer, nullable=False)
+    summary_json: Mapped[str] = mapped_column(Text, nullable=False)
+    runs_json: Mapped[str] = mapped_column(Text, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

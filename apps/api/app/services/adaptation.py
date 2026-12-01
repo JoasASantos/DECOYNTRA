@@ -28,14 +28,16 @@ def recommend(alert: dict[str, Any], profile: dict[str, Any] | None, lure: dict[
             "priority": "high",
             "action": {"type": "set_counter_agent", "asset_id": lure.get("id"), "config": {**ca, "mode": "engage"}},
         })
-    if agentic and ca.get("mode") == "engage" and ca.get("trigger_tier") == "T1" and rule == "SENTINEL-BEHAV-001":
+    unattributed_agent = rule == "SENTINEL-BEHAV-001" or (label == "llm_agent_likely" and not alert.get("agent_framework"))
+    if unattributed_agent and ca.get("mode") == "engage" and not ca.get("behavior_trigger"):
         recs.append({
             "id": "engage-on-behaviour",
-            "title": f"Engage on technique markers (T2) on {lure_name}",
-            "rationale": "This agent was recognised by behaviour, not by a framework literal, so a T1-only trigger never engages it.",
-            "expected_effect": "Unknown or customised agents also receive counter-agent responses.",
-            "priority": "medium",
-            "action": {"type": "set_counter_agent", "asset_id": lure.get("id"), "config": {**ca, "trigger_tier": "T2"}},
+            "title": f"Engage agents by behaviour on {lure_name}",
+            "rationale": "An agent with no known fingerprint is active here; signature triggers never engage it. "
+                         "The benchmark shows behaviour-triggered engagement identifies such agents.",
+            "expected_effect": "Unknown or customised agents also get tarpit, maze and canaries, and become classifiable.",
+            "priority": "high",
+            "action": {"type": "set_counter_agent", "asset_id": lure.get("id"), "config": {**ca, "behavior_trigger": True}},
         })
     if rule == "SENTINEL-CANARY-002":
         recs.append({

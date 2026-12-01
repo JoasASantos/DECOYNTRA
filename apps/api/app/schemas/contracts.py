@@ -51,6 +51,7 @@ class CounterAgentConfig(BaseModel):
     tarpit_max_ms: int = Field(default=6000, ge=0, le=15000)
     maze: bool = True
     canaries: bool = True
+    behavior_trigger: bool = False
 
 
 class UpdateAlertRequest(BaseModel):

@@ -63,6 +63,7 @@ export interface CounterAgentConfig {
   tarpit_max_ms: number;
   maze: boolean;
   canaries: boolean;
+  behavior_trigger?: boolean;
 }
 
 export interface CounterAgentSummary {

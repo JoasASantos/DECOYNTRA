@@ -40,7 +40,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 32 | Security Decision Engine | Partial | Approvals with preconditions, rollback, policy reasons | Cross-module prioritisation, alternatives, feedback loop |
 | 33 | Adversarial Learning Engine | Missing | Telemetry + counter-agent data being collected | Versioned dataset export, model registry, evaluation |
 | 34 | Defensive Playbook Automation | Missing | Connectors + approval gating as building blocks | Visual playbooks, triggers, simulation |
-| 35 | Autonomous Adversary Benchmark | Missing | Agent simulator script | Reproducible scenarios, static vs adaptive comparison |
+| 35 | Autonomous Adversary Benchmark | Built (v0.1) | 5 ground-truth profiles × static / adaptive / adaptive+behaviour, seeded and stored, JSON export, Security validation → Benchmark | Real LLM-agent runs against the deployed sensor, more profiles |
 | 36 | Continuous Control Validation | Backend only | PROOF validation runs, benign probe | Control matrix UI, scheduling |
 | 37 | Research Lab | Backend only | Research experiments API | UI, experiment configs, exports |
 | 38 | Adversarial Friction Index | Built (experimental) | Versioned methodology, unknowns explicit | Calibration, environment comparison, what-if |
@@ -60,5 +60,5 @@ exists, UI still a placeholder. **Missing** = not started.
    batch creation, expiry and revocation on top of the existing canary registry.
 3. **Phase-2 backends to real screens (19, 21, 23, 26, 36, 37)**: the APIs already exist; replace "soon" pages.
 4. **Case management (27)**: turn detections and sessions into investigable cases with timelines and reports.
-5. **Adversarial Behavior Dataset (33, 35)**: versioned, anonymised export of engaged sessions plus a reproducible
-   benchmark comparing static and adaptive deception.
+5. **Adversarial Behavior Dataset (33)**: versioned, anonymised export of engaged sessions (the benchmark, 35, is built;
+   it showed signature-only engagement misses unknown agents, which led to the behaviour trigger).

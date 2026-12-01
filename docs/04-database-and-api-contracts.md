@@ -62,7 +62,7 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 
 ### Counter-agent deception (sensor + `/api/v1`)
 
-- Per-lure policy `counter_agent` (`mode` engage|observe, `trigger_tier` T1|T2, `tarpit`, `tarpit_base_ms`, `tarpit_max_ms`, `maze`, `canaries`), set on create or `PUT /mirage/assets/{id}/counter-agent` (re-synced to the runtime when live). Default: engage on T1.
+- Per-lure policy `counter_agent` (`mode` engage|observe, `trigger_tier` T1|T2, `tarpit`, `tarpit_base_ms`, `tarpit_max_ms`, `maze`, `canaries`, `behavior_trigger`), set on create or `PUT /mirage/assets/{id}/counter-agent` (re-synced to the runtime when live). Default: engage on T1. With `behavior_trigger` the sensor also engages sessions whose pacing looks agentic (≥3 requests, no browser headers, median gap 1–30 s), so agents with no known fingerprint are engaged too.
 - Engaged sessions get escalating tarpit delays, deterministic maze pages for unknown paths, and session-unique `dctk_…` canaries. The sensor reports `redacted_payload.counter_agent` and `DeceptionEvent.canary_hits` (schema 1.2.0).
 - Table `canary_tokens` (RLS). Rules: `SENTINEL-CANARY-001` replay from another session, `SENTINEL-CANARY-002` source-code honeytoken used, `SENTINEL-CANARY-003` same-session consumption.
 - `GET /intel/canaries`, `GET /intel/counter-agent/summary` (sessions engaged, time burned, maze pages, canaries issued/reused).
@@ -94,3 +94,11 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Table `deception_adaptations` (RLS, migration 0007): lure, `source` (recommendation | manual | revert), `recommendation_id`, `before`/`after` config, `window_hours` (default 24), `applied_at`, `reverted_at`. Every counter-agent change (including `PUT /mirage/assets/{id}/counter-agent`) goes through one path that also syncs the runtime and writes the audit log.
 - `POST /adaptations` (apply), `GET /adaptations` (with live measurement and a verdict summary), `POST /adaptations/{id}/revert` (restores `before`; the revert is itself a measured adaptation).
 - Measurement: equal-length windows before and after the change on that lure, normalised per agent session (T1/T2 fingerprint or LLM-agent/scanner behaviour). Primary metric: agent time burned per session; also requests and maze links followed per agent session, canary reuse, detections per session (guard). Verdict `improved` / `no_change` / `worse` (±20 %, or a ≥20 % drop in detections) or `insufficient_data` (< 2 agent sessions in either window); `measuring` until the window closes. Always reported with an observational-comparison caveat.
+
+### Autonomous Adversary Benchmark (`/api/v1/validation/benchmarks`)
+
+- Harness `modules/proof/benchmark.py` (`aab-0.1`): scripted adversaries with known ground truth (known agent with hand-off, unknown agent, wordlist scanner, credential stuffer, human with a browser) run against one lure through the production engines (counter-agent, sentinel rules, behaviour classifier) in an in-memory sensor with a simulated clock. Configurations: `static` (observe), `adaptive` (engage on T1), `adaptive_behavior` (engage on T1 or agentic behaviour). Deterministic per seed; writes no telemetry or alerts.
+- Metrics per run: identified, time to identification, attribution and behaviour correctness, adversary time burned, share of effort on fiction, canary taken, hand-off sessions linked, false positive (human profile).
+- Table `benchmark_runs` (RLS, migration 0008): versions, seeds, summary, runs, duration, author.
+- `GET /validation/benchmarks/catalog`, `GET /validation/benchmarks` (last 20), `POST /validation/benchmarks` `{seeds: 1–20}` (admin/operator, audited `validation.benchmark.run`), `GET /validation/benchmarks/{id}`, `GET /validation/benchmarks/{id}/export` (JSON attachment for research).
+- Every result carries its limitations: scripted profiles, in-process sensor, valid only for this platform version.

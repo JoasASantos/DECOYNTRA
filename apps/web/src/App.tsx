@@ -80,7 +80,7 @@ function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: Au
     case "adaptive-deception":
       return <P.AdaptiveDeceptionPage onNavigate={navigate} />;
     case "validation":
-      return <P.FrictionPage onNavigate={navigate} />;
+      return <P.ValidationPage onNavigate={navigate} />;
     case "integrations":
       return <P.IntegrationsPage />;
     case "audit-logs":

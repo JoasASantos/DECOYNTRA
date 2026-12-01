@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import time
 import hmac
 import os
 from collections.abc import Awaitable, Callable
@@ -23,6 +24,7 @@ from counter_agent import (
     SessionMemory,
     find_canaries,
     maze_page,
+    observe_pacing,
     plant_canary,
     should_engage,
     tarpit_delay_ms,
@@ -223,7 +225,8 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     # Counter-agent engagement decision (per asset policy, per session memory).
     policy = CounterAgentPolicy.from_config(matched.counter_agent)
     state = registry.sessions.touch(f"{matched.asset_id}:{session_id}")
-    engagement = Engagement(engaged=should_engage(policy, best_tier, state["engaged"]))
+    observe_pacing(state, time.monotonic(), {k.lower() for k in request.headers.keys()})
+    engagement = Engagement(engaged=should_engage(policy, best_tier, state["engaged"], state))
     if engagement.engaged:
         state["engaged"] = True
     # Did the client go where a previous synthetic response told it to? (Strong sign of an adaptive agent.)
