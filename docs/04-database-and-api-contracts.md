@@ -87,3 +87,10 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Severity: a T1 tool fingerprint alone is `high` (risk 82); it becomes `critical` only when behaviour (LLM agent / scanner, ≥ 60%) or context (honeytoken/metadata lure) corroborates. `SENTINEL-BEHAV-001` flags agent-like sessions without a T1/T2 fingerprint (once per session).
 - `GET /sentinel/sessions` and `GET /sentinel/alerts` include `behavior`; alerts include `recommended_adaptations` (id, title, rationale, expected_effect, priority, optional `action` such as `set_counter_agent`).
 - `GET /sentinel/sessions/{id}/profile`, `POST /sentinel/sessions/{id}/profile/feedback`, `GET /sentinel/behavior/summary`, `POST /sentinel/behavior/recompute` (admin).
+
+
+### Adaptations: apply, measure, revert (`/api/v1/adaptations`)
+
+- Table `deception_adaptations` (RLS, migration 0007): lure, `source` (recommendation | manual | revert), `recommendation_id`, `before`/`after` config, `window_hours` (default 24), `applied_at`, `reverted_at`. Every counter-agent change (including `PUT /mirage/assets/{id}/counter-agent`) goes through one path that also syncs the runtime and writes the audit log.
+- `POST /adaptations` (apply), `GET /adaptations` (with live measurement and a verdict summary), `POST /adaptations/{id}/revert` (restores `before`; the revert is itself a measured adaptation).
+- Measurement: equal-length windows before and after the change on that lure, normalised per agent session (T1/T2 fingerprint or LLM-agent/scanner behaviour). Primary metric: agent time burned per session; also requests and maze links followed per agent session, canary reuse, detections per session (guard). Verdict `improved` / `no_change` / `worse` (±20 %, or a ≥20 % drop in detections) or `insufficient_data` (< 2 agent sessions in either window); `measuring` until the window closes. Always reported with an observational-comparison caveat.

@@ -46,7 +46,7 @@ function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose:
     mutationFn: () => apiFetch(`/mirage/assets/${asset.id}/counter-agent`, { method: "PUT", body: JSON.stringify(cfg) }),
     meta: { successMessage: "Counter-agent settings saved", errorMessage: "Couldn't save counter-agent settings" },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["mirage-assets"] });
+      ["mirage-assets", "adaptations"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
     },
   });

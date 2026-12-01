@@ -145,12 +145,15 @@ function AdaptationPanel({ items }: { items: Adaptation[] }) {
   const apply = useMutation({
     mutationFn: (a: Adaptation) =>
       a.action?.type === "set_counter_agent"
-        ? apiFetch(`/mirage/assets/${a.action.asset_id}/counter-agent`, { method: "PUT", body: JSON.stringify(a.action.config) })
+        ? apiFetch("/adaptations", {
+            method: "POST",
+            body: JSON.stringify({ asset_id: a.action.asset_id, config: a.action.config, recommendation_id: a.id, title: a.title }),
+          })
         : Promise.resolve(null),
     meta: { errorMessage: "Couldn't apply the adaptation" },
     onSuccess: (_r, a) => {
       toast.success("Adaptation applied", a.title);
-      ["sentinel-alerts", "mirage-assets", "audit-logs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["sentinel-alerts", "mirage-assets", "adaptations"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });
   return (

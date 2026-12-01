@@ -1,14 +1,114 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, Eye, Gauge, Lightbulb, Ruler, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, Gauge, Info, Lightbulb, RotateCcw, Ruler, Sparkles } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { apiTime, formatDateTime, timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
 import type { NavRoute } from "../routes";
-import type { Adaptation, CounterAgentSummary, DeceptionAsset, SentinelAlert } from "../types";
-import { Badge, Button, Card, CardHeader, EmptyState, Modal, Skeleton, cn } from "../components/ui/primitives";
+import type { Adaptation, AdaptationRecord, AdaptationVerdict, CounterAgentSummary, DeceptionAsset, SentinelAlert } from "../types";
+import { Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Modal, Skeleton, cn } from "../components/ui/primitives";
 
-type AuditEntry = { id: string; action: string; resource_id: string; created_at: string; details: Record<string, any> };
+const VERDICT: Record<AdaptationVerdict, { label: string; tone: "success" | "neutral" | "critical" | "warning" }> = {
+  improved: { label: "Improved", tone: "success" },
+  no_change: { label: "No change", tone: "neutral" },
+  worse: { label: "Worse", tone: "critical" },
+  insufficient_data: { label: "Not enough data", tone: "warning" },
+};
+
+function pct(d: number | null | undefined, before?: number) {
+  if (d === null || d === undefined || (before === 0 && d !== 0)) return before === 0 && d ? "new" : "—";
+  return `${d >= 0 ? "+" : ""}${Math.round(d * 100)}%`;
+}
+
+function MeasuredRow({ a, onRevert }: { a: AdaptationRecord; onRevert: (a: AdaptationRecord) => void }) {
+  const m = a.measurement;
+  const changes = diff(a.before, a.after);
+  const rows: Array<[string, keyof AdaptationRecord["measurement"]["before"], string]> = [
+    ["Agent time burned / session", "time_burned_per_agent_session_s", "s"],
+    ["Requests / agent session", "requests_per_agent_session", ""],
+    ["Maze links followed / session", "followed_links_per_agent_session", ""],
+    ["Detections / session", "detection_rate", ""],
+  ];
+  return (
+    <li className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {m.status === "measuring" ? (
+              <>
+                <Badge variant="accent">Measuring {Math.round(m.window.progress * 100)}%</Badge>
+                <span className="text-[12px] text-[var(--text-muted)]">early read: {VERDICT[m.verdict].label.toLowerCase()}</span>
+              </>
+            ) : m.status === "reverted" ? (
+              <Badge variant="planned">Reverted</Badge>
+            ) : (
+              <Badge variant={VERDICT[m.verdict].tone}>{VERDICT[m.verdict].label}</Badge>
+            )}
+            <span className="text-[13.5px] font-medium">{a.title}</span>
+            <span className="text-[12px] text-[var(--text-muted)]">
+              {a.asset_name}, {a.source}, {timeAgo(a.applied_at)}
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {changes.map((c) => (
+              <code key={c.k} className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11.5px]">
+                {c.k}: {String(c.from ?? "—")} → {String(c.to)}
+              </code>
+            ))}
+          </div>
+        </div>
+        {!a.reverted_at && a.source !== "revert" && Object.keys(a.before).length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => onRevert(a)}>
+            <RotateCcw className="h-3.5 w-3.5" /> Revert
+          </Button>
+        )}
+      </div>
+      {m.status === "measuring" && (
+        <div className="mt-2 h-1 rounded-full bg-[var(--bg-elevated)]">
+          <div className="h-1 rounded-full bg-[var(--accent-primary)]" style={{ width: `${m.window.progress * 100}%` }} />
+        </div>
+      )}
+      <table className="mt-3 w-full text-[12.5px]">
+        <thead>
+          <tr className="text-[var(--text-muted)]">
+            <th className="py-1 text-left font-normal">{m.window.hours} h before vs after</th>
+            <th className="py-1 text-right font-normal">Before</th>
+            <th className="py-1 text-right font-normal">After</th>
+            <th className="py-1 text-right font-normal">Change</th>
+          </tr>
+        </thead>
+        <tbody className="tabular">
+          {rows.map(([label, key, unit]) => {
+            const d = m.deltas[key];
+            const primary = key === m.primary_metric;
+            return (
+              <tr key={key} className={cn(primary && "font-medium")}>
+                <td className="py-0.5">{label}{primary && <span className="ml-1 text-[11px] text-[var(--accent-primary)]">primary</span>}</td>
+                <td className="py-0.5 text-right">{m.before[key]}{unit}</td>
+                <td className="py-0.5 text-right">{m.after[key]}{unit}</td>
+                <td className={cn("py-0.5 text-right", d && d > 0 ? "text-[var(--ok)]" : d && d < 0 ? "text-[var(--heat-2)]" : "text-[var(--text-muted)]")}>
+                  {pct(d, m.before[key])}
+                </td>
+              </tr>
+            );
+          })}
+          <tr className="text-[var(--text-muted)]">
+            <td className="py-0.5">Agent sessions observed</td>
+            <td className="py-0.5 text-right">{m.before.agent_sessions}</td>
+            <td className="py-0.5 text-right">{m.after.agent_sessions}</td>
+            <td />
+          </tr>
+        </tbody>
+      </table>
+      <p className="mt-2 flex items-start gap-1.5 text-[12px] text-[var(--text-muted)]">
+        <Info className="mt-0.5 h-3 w-3 shrink-0" />
+        <span>
+          {m.reason} {m.caveat}
+        </span>
+      </p>
+    </li>
+  );
+}
 type Grouped = Adaptation & { key: string; alerts: number; sessions: Set<string>; lastSeen: number; assetName?: string };
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
@@ -23,8 +123,13 @@ export function AdaptiveDeceptionPage({ onNavigate }: { onNavigate: (r: NavRoute
   const alertsQ = useQuery({ queryKey: ["sentinel-alerts"], queryFn: () => apiFetch<SentinelAlert[]>("/sentinel/alerts") });
   const assetsQ = useQuery({ queryKey: ["mirage-assets"], queryFn: () => apiFetch<DeceptionAsset[]>("/mirage/assets") });
   const counterQ = useQuery({ queryKey: ["counter-agent-summary"], queryFn: () => apiFetch<CounterAgentSummary>("/intel/counter-agent/summary") });
-  const auditQ = useQuery({ queryKey: ["audit-logs", "adaptations"], queryFn: () => apiFetch<AuditEntry[]>("/audit-logs?limit=500") });
+  const adaptationsQ = useQuery({
+    queryKey: ["adaptations"],
+    queryFn: () => apiFetch<{ summary: Record<string, number>; items: AdaptationRecord[] }>("/adaptations?limit=50"),
+    refetchInterval: 60_000,
+  });
   const [applying, setApplying] = useState<Grouped | null>(null);
+  const [reverting, setReverting] = useState<AdaptationRecord | null>(null);
 
   const assets = assetsQ.data ?? [];
   const assetById = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a])), [assets]);
@@ -55,7 +160,8 @@ export function AdaptiveDeceptionPage({ onNavigate }: { onNavigate: (r: NavRoute
       .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.alerts - a.alerts);
   }, [alertsQ.data, assetById]);
 
-  const applied = (auditQ.data ?? []).filter((e) => e.action === "mirage.counter_agent.updated");
+  const applied = adaptationsQ.data?.items ?? [];
+  const summary = adaptationsQ.data?.summary ?? {};
   const live = assets.filter((a) => a.lifecycle_status === "deployed");
   const now = Date.now();
   const silent = live.filter((a) => !a.last_interaction_at || now - apiTime(a.last_interaction_at) > SILENT_DAYS * 86400_000);
@@ -64,13 +170,25 @@ export function AdaptiveDeceptionPage({ onNavigate }: { onNavigate: (r: NavRoute
   const apply = useMutation({
     mutationFn: (g: Grouped) =>
       g.action?.type === "set_counter_agent"
-        ? apiFetch(`/mirage/assets/${g.action.asset_id}/counter-agent`, { method: "PUT", body: JSON.stringify(g.action.config) })
+        ? apiFetch("/adaptations", {
+            method: "POST",
+            body: JSON.stringify({ asset_id: g.action.asset_id, config: g.action.config, recommendation_id: g.id, title: g.title }),
+          })
         : Promise.resolve(null),
     meta: { errorMessage: "Couldn't apply the adaptation" },
     onSuccess: (_r, g) => {
       toast.success("Adaptation applied", g.title);
       setApplying(null);
-      ["mirage-assets", "audit-logs", "sentinel-alerts"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["mirage-assets", "adaptations", "sentinel-alerts"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+  const revert = useMutation({
+    mutationFn: (a: AdaptationRecord) => apiFetch(`/adaptations/${a.id}/revert`, { method: "POST" }),
+    meta: { errorMessage: "Couldn't revert" },
+    onSuccess: (_r, a) => {
+      toast.success("Reverted", a.title);
+      setReverting(null);
+      ["mirage-assets", "adaptations", "sentinel-alerts"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });
 
@@ -78,8 +196,12 @@ export function AdaptiveDeceptionPage({ onNavigate }: { onNavigate: (r: NavRoute
   const stages = [
     { icon: Eye, label: "Observe", value: `${new Set((alertsQ.data ?? []).map((a) => a.session_id)).size} sessions` },
     { icon: Lightbulb, label: "Recommend", value: `${recommendations.length} pending` },
-    { icon: CheckCircle2, label: "Apply", value: `${applied.length} applied` },
-    { icon: Ruler, label: "Measure", value: `${counterQ.data?.time_burned_seconds ?? 0} s agent time burned` },
+    { icon: CheckCircle2, label: "Apply", value: `${applied.filter((a) => a.source !== "revert").length} applied` },
+    {
+      icon: Ruler,
+      label: "Measure",
+      value: `${summary.improved ?? 0} improved, ${summary.measuring ?? 0} measuring`,
+    },
   ];
 
   return (
@@ -220,41 +342,40 @@ export function AdaptiveDeceptionPage({ onNavigate }: { onNavigate: (r: NavRoute
         </Card>
       </div>
 
-      {/* Applied */}
+      {/* Applied and measured */}
       <Card className="p-5">
-        <CardHeader title="Applied adaptations" description="Every change, who made it and what it changed. Recorded in the audit log." />
-        {auditQ.isLoading ? (
-          <Skeleton className="h-16" />
+        <CardHeader
+          title="Applied adaptations, measured"
+          description="Each change compared with an equal window before it, per agent session. Revert anything that did not help."
+          actions={
+            <span className="text-[12.5px] text-[var(--text-muted)]">
+              {counterQ.data?.time_burned_seconds ?? 0} s agent time burned overall
+            </span>
+          }
+        />
+        {adaptationsQ.isLoading ? (
+          <Skeleton className="h-24" />
         ) : applied.length === 0 ? (
           <p className="text-[13px] text-[var(--text-muted)]">No adaptations applied yet.</p>
         ) : (
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {applied.slice(0, 20).map((e) => {
-              const changes = diff(e.details?.previous ?? undefined, e.details?.current ?? {});
-              return (
-                <li key={e.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[13px]">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--ok)]" />
-                  <span className="font-medium">{assetById[e.resource_id]?.name ?? "Lure"}</span>
-                  <span className="flex flex-wrap gap-1.5">
-                    {changes.length === 0 ? (
-                      <span className="text-[var(--text-muted)]">no effective change</span>
-                    ) : (
-                      changes.map((c) => (
-                        <code key={c.k} className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11.5px]">
-                          {c.k}: {String(c.from ?? "—")} → {String(c.to)}
-                        </code>
-                      ))
-                    )}
-                  </span>
-                  <span className="ml-auto text-[12px] text-[var(--text-muted)]" title={formatDateTime(e.created_at)}>
-                    {timeAgo(e.created_at)}
-                  </span>
-                </li>
-              );
-            })}
+          <ul className="space-y-2.5">
+            {applied.slice(0, 20).map((a) => (
+              <MeasuredRow key={a.id} a={a} onRevert={setReverting} />
+            ))}
           </ul>
         )}
       </Card>
+
+      <ConfirmDialog
+        open={!!reverting}
+        onClose={() => setReverting(null)}
+        onConfirm={() => reverting && revert.mutate(reverting)}
+        busy={revert.isPending}
+        title="Revert this adaptation?"
+        confirmLabel="Revert"
+      >
+        {reverting?.asset_name} goes back to its previous counter-agent settings. The revert is recorded and measured like any other change.
+      </ConfirmDialog>
 
       {applying && applying.action?.type === "set_counter_agent" && (
         <Modal

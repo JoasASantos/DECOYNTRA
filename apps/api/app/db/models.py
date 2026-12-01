@@ -412,3 +412,24 @@ class SessionProfile(Base):
     analyst_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
     analyst_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DeceptionAdaptation(Base):
+    """One applied change to a lure, kept so its effect can be measured and reverted."""
+
+    __tablename__ = "deception_adaptations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(40), default="counter_agent", nullable=False)
+    source: Mapped[str] = mapped_column(String(24), default="manual", nullable=False)  # recommendation | manual | revert
+    recommendation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    title: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    before_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    after_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    window_hours: Mapped[int] = mapped_column(Integer, default=24, nullable=False)
+    applied_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reverted_by_adaptation: Mapped[str | None] = mapped_column(String(36), nullable=True)

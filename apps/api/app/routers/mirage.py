@@ -392,27 +392,16 @@ async def update_counter_agent(
     principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
     db: Session = Depends(get_db),
 ):
-    """Change how a lure answers recognised offensive agents; live lures are re-synced to the runtime."""
+    """Change how a lure answers recognised offensive agents (recorded as a measurable manual adaptation)."""
+    from app.services.adaptation_measure import apply_counter_agent
+
     set_tenant_rls_context(db, principal.tenant_id)
     asset = db.scalars(select(DeceptionAsset).where(DeceptionAsset.id == asset_id, DeceptionAsset.tenant_id == principal.tenant_id)).first()
     if asset is None:
         raise HTTPException(status_code=404, detail="Asset not found.")
-    cfg = json.loads(asset.config_json or "{}")
-    previous = cfg.get("counter_agent")
-    cfg["counter_agent"] = payload.model_dump()
-    asset.config_json = json.dumps(cfg)
-    runtime_sync = None
-    if asset.lifecycle_status == "deployed":
-        runtime_sync = await _notify_deployment_controller("deploy", asset)
-    record_audit_event(
-        db,
-        tenant_id=principal.tenant_id,
-        actor_id=principal.user_id,
-        actor_role=principal.role.value,
-        action="mirage.counter_agent.updated",
-        resource_type="deception_asset",
-        resource_id=asset.id,
-        details={"previous": previous, "current": cfg["counter_agent"], "runtime_sync": runtime_sync},
+    adaptation = await apply_counter_agent(
+        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value,
+        asset=asset, config=payload.model_dump(), source="manual",
     )
     db.commit()
-    return {"asset_id": asset.id, "counter_agent": cfg["counter_agent"], "runtime_sync": runtime_sync}
+    return {"asset_id": asset.id, "counter_agent": payload.model_dump(), "adaptation_id": adaptation.id}

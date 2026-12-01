@@ -169,6 +169,47 @@ export interface Adaptation {
   action: null | { type: "set_counter_agent"; asset_id: string; config: Record<string, unknown> } | { type: "open_integrations" };
 }
 
+export type AdaptationVerdict = "improved" | "no_change" | "worse" | "insufficient_data";
+
+export interface AdaptationWindowMetrics {
+  requests: number;
+  sessions: number;
+  agent_sessions: number;
+  time_burned_per_agent_session_s: number;
+  requests_per_agent_session: number;
+  followed_links_per_agent_session: number;
+  maze_pages: number;
+  canaries_issued: number;
+  canary_reuses: number;
+  detections: number;
+  detection_rate: number;
+}
+
+export interface AdaptationRecord {
+  id: string;
+  asset_id: string;
+  asset_name: string | null;
+  kind: string;
+  source: "recommendation" | "manual" | "revert";
+  recommendation_id: string | null;
+  title: string;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  applied_at: string;
+  reverted_at: string | null;
+  measurement: {
+    status: "measuring" | "measured" | "reverted";
+    verdict: AdaptationVerdict;
+    reason: string;
+    caveat: string;
+    primary_metric: keyof AdaptationWindowMetrics;
+    window: { start: string; applied: string; end: string; hours: number; progress: number };
+    before: AdaptationWindowMetrics;
+    after: AdaptationWindowMetrics;
+    deltas: Partial<Record<keyof AdaptationWindowMetrics, number | null>>;
+  };
+}
+
 // ---------------------------------------------------------------- Offensive AI agent intelligence
 export type SignatureTier = "T1" | "T2" | "T3";
 

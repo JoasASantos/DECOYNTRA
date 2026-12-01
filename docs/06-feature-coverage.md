@@ -9,7 +9,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 01 | Command Center | Partial | Live KPIs, severity chart, "who is attacking", heat ribbon, live feed, sensors | Custom dashboards, period/env filters, executive view |
 | 02 | Asset Intelligence & Discovery | Missing | TWIN node store (backend) | Inventory, CMDB/cloud/ASM import, dedup, asset page |
 | 03 | Deception Fabric | Built | Isolated runtime, versioned templates, lifecycle, rollback, health | Coverage map, multi-sensor placement |
-| 04 | Adaptive Deception Engine | Partial | Closed loop v1: explainable recommendations from detections + behaviour + lure config, one-click apply with diff, audit-backed history, lure effectiveness | Measured uplift per adaptation, placement-level changes |
+| 04 | Adaptive Deception Engine | Partial | Closed loop: explainable recommendations, apply with diff, per-adaptation before/after measurement with verdicts, one-click revert, lure effectiveness | Placement-level changes, auto-apply under policy |
 | 05 | Template Studio | Missing | 6 built-in templates in the SDK | Manifests, custom templates, validation, private marketplace |
 | 06 | Campaign Manager | Partial | Campaigns, effectiveness score, lure grouping | Wizard, scope/period, end-of-campaign report |
 | 07 | Web Deception | Built | Synthetic portal, sessions, redaction | Navigation-sequence replay |

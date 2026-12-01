@@ -16,6 +16,7 @@ from app.core.security import decode_access_token, rate_limiter
 from app.db.session import engine, init_db
 from app.services.connector_dispatch import run_outbox_poller
 from app.routers import (
+    adaptations,
     approvals,
     audit,
     auth,
@@ -143,6 +144,7 @@ for router in (
     intel.router,
     connectors.router,
     code_deception.router,
+    adaptations.router,
     morph_router,
     twin_router,
     atlas_router,
