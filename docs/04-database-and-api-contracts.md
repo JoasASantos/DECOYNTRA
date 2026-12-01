@@ -63,7 +63,7 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 ### Counter-agent deception (sensor + `/api/v1`)
 
 - Per-lure policy `counter_agent` (`mode` engage|observe, `trigger_tier` T1|T2, `tarpit`, `tarpit_base_ms`, `tarpit_max_ms`, `maze`, `canaries`, `behavior_trigger`), set on create or `PUT /mirage/assets/{id}/counter-agent` (re-synced to the runtime when live). Default: engage on T1. With `behavior_trigger` the sensor also engages sessions whose pacing looks agentic (≥3 requests, no browser headers, median gap 1–30 s), so agents with no known fingerprint are engaged too.
-- Engaged sessions get escalating tarpit delays, deterministic maze pages for unknown paths, and session-unique `dctk_…` canaries. The sensor reports `redacted_payload.counter_agent` and `DeceptionEvent.canary_hits` (schema 1.2.0).
+- Engaged sessions get escalating tarpit delays, deterministic maze pages for unknown paths, and session-unique `dctk_…` canaries. The sensor reports `redacted_payload.counter_agent` and `DeceptionEvent.canary_hits` (schema 1.2.0) and, since 1.3.0, `credential_fingerprints`.
 - Table `canary_tokens` (RLS). Rules: `SENTINEL-CANARY-001` replay from another session, `SENTINEL-CANARY-002` source-code honeytoken used, `SENTINEL-CANARY-003` same-session consumption.
 - `GET /intel/canaries`, `GET /intel/counter-agent/summary` (sessions engaged, time burned, maze pages, canaries issued/reused).
 
@@ -102,6 +102,15 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Changes go through the same apply path as operators (runtime sync, audit log with actor `autopilot`), and show in `/adaptations` with `source: auto`.
 - Tables (RLS, migration 0009): `autopilot_policies` (one per tenant), `autopilot_decisions` (applied | would_apply | skipped | kept | auto_reverted, with reason, alert and adaptation).
 - `GET /autopilot` (policy, eligible changes, 24 h stats, recent decisions; also settles finished measurements), `PUT /autopilot/policy` (administrators only, audited `autopilot.policy.updated`). Decisions are pushed on the WebSocket as `{"type": "autopilot"}`.
+
+### Honeytokens (`/api/v1/honeytokens`)
+
+- Typed bait (`packages/deception-sdk/honeytokens.py`): `aws_key`, `db_url`, `login`, `api_key`, `jwt`, `canary` (dctk_). Each is a bait pair: the credential plus a pointer to a lure (`decoy_public_base_url` + lure path), with a ready-to-plant snippet.
+- Detection without telling the sensor which tokens exist: the sensor extracts credential-like values from the raw request (Authorization/Basic/Bearer, API-key headers, secret-named query, form and JSON fields, connection-string passwords, `AKIA…` IDs, JWTs), bounded to 40, and sends only their SHA-256 as `DeceptionEvent.credential_fingerprints` (schema 1.3.0). The control plane matches them against `honeytoken_fingerprints` for that tenant only.
+- Registry: `canary_tokens` with `origin_kind = honeytoken` plus `kind`, `fields_json`, `planted_in`, `inventory_asset_id`, `expires_at`, `revoked_at`, `created_by` (migration 0011). A match raises `SENTINEL-CANARY-004` (critical, risk 99) naming where the token was planted. Revoked tokens are ignored; expired ones still alert, flagged as expired.
+- `GET /honeytokens?status=all|active|triggered|expired|revoked`, `POST /honeytokens` (kind, count 1–50, label, planted_in, optional lure, inventory asset, username, prefix, expiry), `POST /honeytokens/{id}/revoke`. Writes need operator or administrator and are audited.
+- An active honeytoken linked to an inventory asset counts as direct coverage in placement.
+- Local SQLite databases (created with `create_all`) get new nullable or defaulted columns added at startup; PostgreSQL uses the migrations.
 
 ### Inventory and intelligent placement (`/api/v1/inventory`, `/api/v1/placement`)
 

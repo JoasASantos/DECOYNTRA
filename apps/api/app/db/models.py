@@ -366,6 +366,26 @@ class CanaryToken(Base):
     last_reuse_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_reuse_session: Mapped[str | None] = mapped_column(String(128), nullable=True)
     last_reuse_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Honeytoken manager (origin_kind "honeytoken"): typed bait planted by an operator.
+    kind: Mapped[str] = mapped_column(String(24), default="canary", server_default="canary", nullable=False)
+    fields_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}", nullable=False)
+    planted_in: Mapped[str] = mapped_column(String(255), default="", server_default="", nullable=False)
+    inventory_asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class HoneytokenFingerprint(Base):
+    """SHA-256 of each secret in a honeytoken; the sensor reports fingerprints, never values."""
+
+    __tablename__ = "honeytoken_fingerprints"
+    __table_args__ = (UniqueConstraint("tenant_id", "sha256", name="uq_honeytoken_fp"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_id: Mapped[str] = mapped_column(String(36), ForeignKey("canary_tokens.id", ondelete="CASCADE"), nullable=False, index=True)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
 class CodeDeceptionPlacement(Base):

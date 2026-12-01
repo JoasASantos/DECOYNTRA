@@ -471,3 +471,25 @@ export interface PlacementPlan {
   method: string;
   agent_sessions_7d: number;
 }
+
+export type HoneytokenKind = "api_key" | "aws_key" | "db_url" | "login" | "jwt" | "canary";
+export type HoneytokenStatus = "active" | "triggered" | "expired" | "revoked";
+
+export interface Honeytoken {
+  id: string;
+  kind: HoneytokenKind;
+  label: string;
+  planted_in: string;
+  fields: Record<string, string> & { snippet?: string };
+  status: HoneytokenStatus;
+  lure_asset_id: string | null;
+  lure_name: string | null;
+  inventory_asset_id: string | null;
+  issued_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  reuse_count: number;
+  last_reuse_at: string | null;
+  last_reuse_ip: string | null;
+  last_reuse_session: string | null;
+}

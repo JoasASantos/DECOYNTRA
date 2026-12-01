@@ -20,7 +20,7 @@ from app.db.session import set_tenant_rls_context
 from app.services import autopilot
 from app.services.audit import record_audit_event
 from app.services.behavior_profiles import refresh_profile
-from app.services.canaries import register_issued, resolve_hits
+from app.services.canaries import register_issued, resolve_fingerprints, resolve_hits
 from app.services.connector_dispatch import dispatch_alert
 from app.ws.manager import ws_manager
 from mirage import MirageService
@@ -100,6 +100,10 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
     source_ip = str(event.source_metadata.get("source_ip", "0.0.0.0"))[:64]
     # Order matters: resolve returning canaries before registering this response's new ones.
     canary_reuse = resolve_hits(db, event.tenant_id, event.canary_hits, session_id=event.session_id, source_ip=source_ip)
+    seen_tokens = {r["token_id"] for r in canary_reuse}
+    canary_reuse += [r for r in resolve_fingerprints(db, event.tenant_id, event.credential_fingerprints,
+                                                     session_id=event.session_id, source_ip=source_ip)
+                     if r["token_id"] not in seen_tokens]
     counter = event.redacted_payload.get("counter_agent") or {}
     if isinstance(counter, dict):
         register_issued(db, event.tenant_id, list(counter.get("canaries_issued") or [])[:20],

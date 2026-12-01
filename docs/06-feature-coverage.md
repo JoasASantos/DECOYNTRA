@@ -15,8 +15,8 @@ exists, UI still a placeholder. **Missing** = not started.
 | 07 | Web Deception | Built | Synthetic portal, sessions, redaction | Navigation-sequence replay |
 | 08 | API Deception | Partial | REST + OpenAPI lure, maze for agents | GraphQL lure, per-API usefulness metrics |
 | 09 | Network & Infra Deception | Missing | HTTP only | Non-HTTP services, network map, segment coverage |
-| 10 | Identity Deception | Missing | — | Synthetic identities, IdP integration, identity view |
-| 11 | Honeytoken Manager | Partial | Canary registry, session + code canaries, reuse detection | Manual/batch creation, token types, expiry, revocation |
+| 10 | Identity Deception | Partial | Login honeytokens (decoy service accounts) pointing at lure login pages, detected by fingerprint | Synthetic identities in the IdP, identity view |
+| 11 | Honeytoken Manager | Built (v0.1) | Six typed tokens as bait pairs, batch creation, expiry, revocation, fingerprint detection at the sensor (no token list on sensors), CANARY-004, coverage link | Provider-native tokens (real cloud keys watched in the provider's audit logs) |
 | 12 | Data & Document Deception | Partial | Docs-repo lure, code decoys (.env/config/runbook) | Synthetic document generator, file-share placement |
 | 13 | Cloud Deception | Partial | IMDS lure | AWS/Azure/GCP connectors, synthetic cloud resources, budgets |
 | 14 | AI & MCP Deception | Partial | MCP tool lure, agent fingerprints, counter-agent maze | Agentic session explorer, tool-call sequences, LLM API lure |

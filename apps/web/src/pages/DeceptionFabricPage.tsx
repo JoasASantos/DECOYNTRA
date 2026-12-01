@@ -1,4 +1,5 @@
 import { CoverageView } from "./CoverageView";
+import { HoneytokensView } from "./HoneytokensView";
 import type { NavRoute } from "../routes";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -535,7 +536,7 @@ function LuresView() {
 }
 
 export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
-  const [tab, setTab] = useState<"lures" | "coverage">("lures");
+  const [tab, setTab] = useState<"lures" | "honeytokens" | "coverage">("lures");
   return (
     <div className="space-y-5">
       <Segmented
@@ -544,10 +545,11 @@ export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute)
         onChange={setTab}
         options={[
           { value: "lures", label: "Lures" },
+          { value: "honeytokens", label: "Honeytokens" },
           { value: "coverage", label: "Coverage" },
         ]}
       />
-      {tab === "lures" ? <LuresView /> : <CoverageView onNavigate={onNavigate} />}
+      {tab === "lures" ? <LuresView /> : tab === "honeytokens" ? <HoneytokensView /> : <CoverageView onNavigate={onNavigate} />}
     </div>
   );
 }

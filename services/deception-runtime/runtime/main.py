@@ -30,6 +30,7 @@ from counter_agent import (
     tarpit_delay_ms,
 )
 from deception_sdk import BUILTIN_TEMPLATES
+from honeytokens import credential_fingerprints
 from event_schema import DeceptionEvent, EventCategory, Severity, redact_mapping
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -221,6 +222,12 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     if canary_hits:
         severity = Severity.CRITICAL
         category = EventCategory.HONEYTOKEN_TRIGGER
+    # Typed honeytokens: only SHA-256 fingerprints of credential-like values leave the sensor.
+    cred_fps = credential_fingerprints(
+        "/" + full_path + ("?" + query_raw if query_raw else ""),
+        dict(request.headers),
+        raw_body_bytes[:16_384].decode("utf-8", errors="replace"),
+    )
 
     # Counter-agent engagement decision (per asset policy, per session memory).
     policy = CounterAgentPolicy.from_config(matched.counter_agent)
@@ -258,6 +265,7 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
         },
         signature_hits=signature_hits,
         canary_hits=canary_hits,
+        credential_fingerprints=cred_fps,
         idempotency_key=f"{SENSOR_ID}-{uuid4()}",
     )
     route_spec = matched.routes.get(subpath) or matched.routes.get("/") or {

@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    CanaryToken,
     CodeDeceptionPlacement,
     DeceptionAsset,
     ExposureFindingRecord,
@@ -184,11 +185,16 @@ def build_plan(db: Session, tenant_id: str, budget: int, templates: dict[str, st
         e["kev"] += int(ex.in_cisa_kev)
     repos = set(db.scalars(select(CodeDeceptionPlacement.repository).where(
         CodeDeceptionPlacement.tenant_id == tenant_id, CodeDeceptionPlacement.status.in_(["pr_open", "merged"]))).all())
-    since = datetime.now(timezone.utc) - timedelta(days=7)
+    now = datetime.now(timezone.utc)
+    planted = {t.inventory_asset_id for t in db.scalars(select(CanaryToken).where(
+        CanaryToken.tenant_id == tenant_id, CanaryToken.origin_kind == "honeytoken", CanaryToken.revoked_at.is_(None),
+        CanaryToken.inventory_asset_id.is_not(None))).all()
+        if not t.expires_at or (t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc)) > now}
+    since = now - timedelta(days=7)
     agent_sessions = db.scalar(select(func.count(func.distinct(SentinelAlert.session_id))).where(
         SentinelAlert.tenant_id == tenant_id, SentinelAlert.created_at >= since,
         SentinelAlert.rule_id.like("SENTINEL-AGENT%") | SentinelAlert.rule_id.like("SENTINEL-BEHAV%"))) or 0
-    result = plan(inv, lures, exposures=exposures, code_decoy_repos=repos, agent_sessions_7d=agent_sessions,
+    result = plan(inv, lures, exposures=exposures, code_decoy_repos=repos, honeytoken_asset_ids=planted, agent_sessions_7d=agent_sessions,
                   budget=budget, templates=templates)
     by_id = {a["id"]: a for a in inv}
     for a in result["assets"]:

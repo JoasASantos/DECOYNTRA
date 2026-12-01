@@ -24,6 +24,10 @@ class SentinelFinding:
 SENSITIVE_RECON_PATHS = ("/.env", "/.git", "/admin", "/openapi.json", "/latest/meta-data", "/tools", "/v1/ledger/export")
 
 
+KIND_TEXT = {"api_key": "API key", "aws_key": "cloud access key", "db_url": "database credential",
+             "login": "login credential", "jwt": "session token", "canary": "decoy token"}
+
+
 class SentinelEngine:
     """Deterministic rules + interpretable session statistics. Never claims guaranteed AI attribution."""
 
@@ -81,6 +85,7 @@ class SentinelEngine:
     def _apply_canary_reuse(base: SentinelFinding | None, reuse: list[dict[str, Any]]) -> SentinelFinding:
         """Bait came back. Code-planted canaries prove a repository leaked; session canaries tie activity together."""
         repo = [r for r in reuse if r["origin_kind"] == "repository"]
+        planted = [r for r in reuse if r["origin_kind"] == "honeytoken"]
         cross = [r for r in reuse if r["origin_kind"] == "session" and not r["same_session"]]
         facts = [
             f"Canary {r['token_hint']} issued to {r['label'] or 'a session'}"
@@ -90,6 +95,26 @@ class SentinelEngine:
         ]
         prior_facts = base.observed_facts if base else []
         prior_mitre = base.mitre_mappings if base else []
+        if planted:
+            where = ", ".join(sorted({r.get("planted_in") or r["label"] for r in planted}))
+            kinds = ", ".join(sorted({KIND_TEXT.get(r.get("kind", ""), "credential") for r in planted}))
+            expired = any(r.get("expired") for r in planted)
+            return SentinelFinding(
+                rule_id="SENTINEL-CANARY-004",
+                title="Planted honeytoken used",
+                severity=Severity.CRITICAL,
+                risk_score=99,
+                confidence=0.99,
+                observed_facts=prior_facts + [f"Honeytoken ({kinds}) planted in {where} was presented to a lure."]
+                + (["The token had expired; it still only existed in that location."] if expired else []),
+                inferred_objectives=[{
+                    "hypothesis": "The location holding the honeytoken was read by an adversary, who then tried the credential",
+                    "confidence": "high",
+                    "note": f"Planted in {where}. No legitimate workflow uses honeytokens.",
+                }] + (base.inferred_objectives if base else []),
+                mitre_mappings=sorted(set(prior_mitre) | {"T1552", "T1078"}),
+                explanation=f"A {kinds} that exists only in {where} reached a deception asset: treat that location as exposed.",
+            )
         if repo:
             where = ", ".join(sorted({r["label"] for r in repo}))
             return SentinelFinding(

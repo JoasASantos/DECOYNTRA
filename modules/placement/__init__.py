@@ -117,6 +117,7 @@ def plan(
     *,
     exposures: dict[str, Any] | None = None,
     code_decoy_repos: set[str] | None = None,
+    honeytoken_asset_ids: set[str] | None = None,
     agent_sessions_7d: int = 0,
     budget: int = 5,
     templates: dict[str, str] | None = None,
@@ -159,6 +160,8 @@ def plan(
     for a in assets.values():
         if a.kind == "repository" and (a.name.lower() in code_decoy_repos or a.key.lower() in code_decoy_repos):
             _apply(assets, a, "code decoy", zone_wide=False)
+        if a.id in (honeytoken_asset_ids or set()):
+            _apply(assets, a, "honeytoken", zone_wide=False)
 
     total = sum(a.risk for a in assets.values()) or 1.0
     before = _covered(assets)

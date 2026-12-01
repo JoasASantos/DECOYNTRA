@@ -22,7 +22,32 @@ SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False, expi
 
 
 def init_db(target_engine=None) -> None:
-    Base.metadata.create_all(bind=target_engine or engine)
+    bind = target_engine or engine
+    Base.metadata.create_all(bind=bind)
+    if bind.dialect.name == "sqlite":
+        _add_missing_sqlite_columns(bind)
+
+
+def _add_missing_sqlite_columns(bind) -> None:
+    """Local SQLite databases are created with create_all, not Alembic, so new columns on old tables are added here.
+
+    Only columns that are nullable or have a server default can be added this way; PostgreSQL uses migrations.
+    """
+    from sqlalchemy import inspect
+
+    insp = inspect(bind)
+    with bind.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have or not (col.nullable or col.server_default is not None):
+                    continue
+                ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(dialect=bind.dialect)}'
+                if col.server_default is not None:
+                    ddl += f" DEFAULT '{col.server_default.arg}'"
+                conn.execute(text(ddl))
 
 
 def set_tenant_rls_context(db: Session, tenant_id: str) -> None:
