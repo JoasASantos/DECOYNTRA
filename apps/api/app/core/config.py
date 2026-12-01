@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     integration_verify_tls: bool = True
     # "background" fans alerts out without blocking ingestion; "inline" awaits delivery (tests / debugging).
     connector_dispatch_mode: str = "background"
+    # Durable outbox: retry failed deliveries with exponential backoff; 0 disables the in-process poller.
+    connector_outbox_interval_seconds: float = 15.0
+    connector_max_attempts: int = 6
+    connector_retry_base_seconds: float = 30.0
 
 
 settings = Settings()

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +13,8 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from app.core.config import settings
 from app.core.observability import configure_observability
 from app.core.security import decode_access_token, rate_limiter
-from app.db.session import init_db
+from app.db.session import engine, init_db
+from app.services.connector_dispatch import run_outbox_poller
 from app.routers import (
     approvals,
     audit,
@@ -36,7 +38,16 @@ from app.ws.manager import ws_manager
 async def lifespan(_app: FastAPI):
     configure_observability()
     init_db()
-    yield
+    poller = None
+    if settings.connector_outbox_interval_seconds > 0 and settings.decoyntra_env != "test":
+        poller = asyncio.create_task(run_outbox_poller(engine, settings.connector_outbox_interval_seconds))
+    try:
+        yield
+    finally:
+        if poller:
+            poller.cancel()
+            with suppress(asyncio.CancelledError):
+                await poller
 
 
 app = FastAPI(

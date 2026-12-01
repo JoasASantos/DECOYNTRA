@@ -33,7 +33,8 @@ CyberStrikeAI, Cairn, …) built from MIT-licensed research — see [`packages/a
   `T2` shared agent technique → `SENTINEL-AGENT-002`; `T3`/reported IPs → context only, never escalation.
 - **Live connectors** (`/api/v1/connectors`, per tenant, secrets Fernet-encrypted, SSRF-checked incl. DNS resolution):
   Elastic (`_bulk` ECS), Splunk HEC, Microsoft Sentinel (Logs Ingestion API / DCR), MISP (push events, pull attributes),
-  remote TAXII 2.1 (push/pull). New alerts fan out automatically at/above each connector's `min_severity`.
+  remote TAXII 2.1 (push/pull). New alerts fan out automatically at/above each connector's `min_severity` through a
+  durable outbox: SIEM outages are retried with exponential backoff and dead-lettered, never silently dropped.
 - **TAXII 2.1 server** at `/taxii2/` (collections `agent-signatures`, `tenant-indicators`) for Sentinel TI / OpenCTI / MISP pulls.
 - Refresh the catalog: clone both upstreams and run `python scripts/import_agent_signatures.py --threatdefence <dir> --raven <dir>`.
 

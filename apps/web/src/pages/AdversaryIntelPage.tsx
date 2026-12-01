@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crosshair, Download, ShieldAlert } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { formatDateTime } from "../lib/time";
 import type { SentinelAlert, TelemetryEvent } from "../types";
 import { Badge, Button, Card, Input, Select } from "../components/ui/primitives";
 import { TierBadge } from "./OffensiveAgentsPage";
@@ -70,7 +71,7 @@ export function AdversaryIntelPage() {
         <Card className="p-5 lg:col-span-1">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">SENTINEL Detections ({alerts.length})</h2>
-            <ShieldAlert className="h-4 w-4 text-rose-500" />
+            <ShieldAlert className="h-4 w-4 text-[var(--heat-2)]" />
           </div>
           <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
             {alerts.map((al) => (
@@ -134,10 +135,10 @@ export function AdversaryIntelPage() {
               </div>
 
               {selectedAlert.agent_attribution && (
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-3">
+                <div className="rounded-lg border border-[color-mix(in_srgb,var(--heat-2)_30%,transparent)] bg-[var(--heat-soft)] p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Crosshair className="h-4 w-4 text-rose-500" />
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-500">Offensive AI agent attribution</h3>
+                    <Crosshair className="h-4 w-4 text-[var(--heat-2)]" />
+                    <h3 className="text-xs font-semibold text-[var(--heat-2)]">Offensive AI agent attribution</h3>
                     {selectedAlert.agent_attribution.best_tier && <TierBadge tier={selectedAlert.agent_attribution.best_tier} />}
                     <span className="text-[11px] text-[var(--text-muted)]">
                       {selectedAlert.agent_attribution.hit_count} fingerprint(s) ·{" "}
@@ -159,7 +160,7 @@ export function AdversaryIntelPage() {
                       <div key={c.framework} className="flex items-center gap-2 text-[11px]">
                         <span className="w-32 truncate">{c.framework}</span>
                         <div className="h-1.5 flex-1 rounded-full bg-[var(--bg-elevated)]">
-                          <div className="h-1.5 rounded-full bg-rose-500" style={{ width: `${c.score * 100}%` }} />
+                          <div className="h-1.5 rounded-full bg-[var(--heat-2)]" style={{ width: `${c.score * 100}%` }} />
                         </div>
                         <span className="w-10 text-right tabular-nums text-[var(--text-muted)]">{Math.round(c.score * 100)}%</span>
                       </div>
@@ -170,7 +171,7 @@ export function AdversaryIntelPage() {
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-500">
+                  <h3 className="mb-2 text-xs font-semibold text-[var(--ok)]">
                     Observed Facts (Verified)
                   </h3>
                   <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
@@ -181,7 +182,7 @@ export function AdversaryIntelPage() {
                 </div>
 
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-amber-500">
+                  <h3 className="mb-2 text-xs font-semibold text-[var(--heat-1)]">
                     Inferred Objectives (Hypothetical)
                   </h3>
                   <div className="space-y-2 text-xs">
@@ -268,7 +269,7 @@ export function AdversaryIntelPage() {
                   <td className="py-2">{s.event_count}</td>
                   <td className="py-2">{s.alert_count}</td>
                   <td className="py-2 font-mono">{s.mitre_techniques.join(", ") || "—"}</td>
-                  <td className="py-2 text-[var(--text-muted)]">{new Date(s.last_seen).toLocaleString()}</td>
+                  <td className="py-2 text-[var(--text-muted)]">{formatDateTime(s.last_seen)}</td>
                 </tr>
               ))}
             </tbody>

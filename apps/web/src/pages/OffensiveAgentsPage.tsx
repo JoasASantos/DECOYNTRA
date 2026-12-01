@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crosshair, DatabaseZap, ExternalLink, FlaskConical, Fingerprint, Radar, ScanSearch } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { formatDateTime } from "../lib/time";
 import type {
   AgentAttribution,
   AgentSignature,
@@ -10,14 +11,14 @@ import type {
   SignatureStats,
   SignatureTier,
 } from "../types";
-import { Badge, Button, Card, Input, Select } from "../components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Input, Select, Stat, Textarea } from "../components/ui/primitives";
 
 const PAGE_SIZE = 25;
 
 const TIER_META: Record<SignatureTier, { variant: "critical" | "warning" | "neutral"; label: string; hint: string }> = {
-  T1: { variant: "critical", label: "T1 · framework", hint: "Literal only that framework emits — attribution-grade." },
-  T2: { variant: "warning", label: "T2 · technique", hint: "Marker shared by several agent tools — not exclusive." },
-  T3: { variant: "neutral", label: "T3 · context", hint: "Generic tooling or reused infrastructure — never escalates alone." },
+  T1: { variant: "critical", label: "T1 attribution", hint: "Literal only that framework emits — attribution-grade." },
+  T2: { variant: "warning", label: "T2 technique", hint: "Marker shared by several agent tools — not exclusive." },
+  T3: { variant: "neutral", label: "T3 context", hint: "Generic tooling or reused infrastructure — never escalates alone." },
 };
 
 const SAMPLES: Record<string, { label: string; method: string; uri: string; headers: string; body: string }> = {
@@ -64,19 +65,6 @@ function parseHeaders(raw: string): Record<string, string> {
     if (idx > 0) out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
   }
   return out;
-}
-
-function StatCard({ icon: Icon, label, value, sub }: { icon: typeof Radar; label: string; value: string | number; sub: string }) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between">
-        <span className="text-xs text-[var(--text-muted)]">{label}</span>
-        <Icon className="h-4 w-4 text-[var(--accent-primary)]" />
-      </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums">{value}</div>
-      <div className="mt-1 text-[11px] text-[var(--text-muted)]">{sub}</div>
-    </Card>
-  );
 }
 
 export function OffensiveAgentsPage() {
@@ -153,13 +141,7 @@ export function OffensiveAgentsPage() {
   return (
     <div className="space-y-6">
       {/* Intro */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-3xl">
-          <p className="text-xs text-[var(--text-muted)]">
-            Every request that reaches a decoy is matched — at the sensor, before redaction — against fingerprints of
-            agentic attack frameworks. A T1 hit names the framework; T2/T3 add context without claiming attribution.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-start justify-end gap-3">
         <Button
           size="sm"
           variant="secondary"
@@ -172,34 +154,26 @@ export function OffensiveAgentsPage() {
         </Button>
       </div>
       {importMutation.data && (
-        <p className="-mt-3 text-xs text-emerald-500">
+        <p className="-mt-3 text-xs text-[var(--ok)]">
           Imported {importMutation.data.imported} new indicator(s) into HUNT (duplicates skipped). They are now served
           by STIX export and the TAXII tenant collection.
         </p>
       )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard icon={Fingerprint} label="Fingerprints in catalog" value={stats?.total ?? "—"} sub="request-side matchers" />
-        <StatCard
-          icon={Crosshair}
-          label="Attribution-grade (T1)"
-          value={stats?.by_tier.T1 ?? "—"}
-          sub="framework-exclusive literals"
-        />
-        <StatCard icon={ScanSearch} label="Frameworks covered" value={stats?.frameworks ?? "—"} sub="agentic attack tools" />
-        <StatCard
-          icon={Radar}
-          label="Seen on your fabric"
-          value={observed.filter((f) => f.framework !== "unattributed-agent-technique").length}
-          sub={`${summary?.total_agent_alerts ?? 0} agent alert(s)`}
-        />
+        <Stat icon={Fingerprint} label="Fingerprints in catalog" loading={!stats} value={stats?.total ?? 0} hint="Matched on every decoy request" />
+        <Stat icon={Crosshair} label="Attribution-grade (T1)" loading={!stats} value={stats?.by_tier.T1 ?? 0} hint="Literals only one framework emits" />
+        <Stat icon={ScanSearch} label="Frameworks covered" loading={!stats} value={stats?.frameworks ?? 0} hint="Agentic attack tools and prompt packs" />
+        <Stat icon={Radar} tone="heat" label="Seen on your fabric" value={observed.filter((f) => f.framework !== "unattributed-agent-technique").length} hint={`${summary?.total_agent_alerts ?? 0} agent alert(s)`} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Observed frameworks */}
         <Card className="p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold">Agents detected against your deception fabric</h2>
-          <p className="mb-3 text-[11px] text-[var(--text-muted)]">From SENTINEL-AGENT alerts. Operator identity is never inferred.</p>
+          <CardHeader
+            title="Agents detected against your fabric"
+            description="Frameworks named by T1 fingerprints in SENTINEL detections. Who operates them is never inferred."
+          />
           {observed.length === 0 ? (
             <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
               <Crosshair className="h-5 w-5" />
@@ -232,8 +206,8 @@ export function OffensiveAgentsPage() {
                       <td className="py-2 pr-3 tabular-nums">{f.alerts}</td>
                       <td className="py-2 pr-3 tabular-nums">{f.sessions}</td>
                       <td className="py-2 pr-3 font-mono text-[11px]">{f.mitre.join(", ") || "—"}</td>
-                      <td className="py-2 pr-3 text-[var(--text-muted)]">{new Date(f.first_seen).toLocaleString()}</td>
-                      <td className="py-2 text-[var(--text-muted)]">{new Date(f.last_seen).toLocaleString()}</td>
+                      <td className="py-2 pr-3 text-[var(--text-muted)]">{formatDateTime(f.first_seen)}</td>
+                      <td className="py-2 text-[var(--text-muted)]">{formatDateTime(f.last_seen)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -244,7 +218,7 @@ export function OffensiveAgentsPage() {
 
         {/* Catalog composition */}
         <Card className="p-5">
-          <h2 className="mb-3 text-sm font-semibold">Catalog composition</h2>
+          <CardHeader title="Catalog composition" description="How many fingerprints can name a framework versus add context." />
           <div className="space-y-3">
             {(["T1", "T2", "T3"] as SignatureTier[]).map((t) => {
               const n = stats?.by_tier[t] ?? 0;
@@ -257,7 +231,7 @@ export function OffensiveAgentsPage() {
                   </div>
                   <div className="h-1.5 rounded-full bg-[var(--bg-elevated)]">
                     <div
-                      className={`h-1.5 rounded-full ${t === "T1" ? "bg-rose-500" : t === "T2" ? "bg-amber-500" : "bg-slate-400"}`}
+                      className={`h-1.5 rounded-full ${t === "T1" ? "bg-[var(--heat-2)]" : t === "T2" ? "bg-[var(--heat-1)]" : "bg-[var(--border-strong)]"}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -322,26 +296,16 @@ export function OffensiveAgentsPage() {
               <Input value={uri} onChange={(e) => setUri(e.target.value)} placeholder="/path?query" className="font-mono" />
             </div>
             <label className="block text-[11px] text-[var(--text-muted)]">Headers (one per line, Name: value)</label>
-            <textarea
-              value={headersRaw}
-              onChange={(e) => setHeadersRaw(e.target.value)}
-              rows={4}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 font-mono text-xs focus:border-[var(--accent-primary)] focus:outline-none"
-            />
+            <Textarea value={headersRaw} onChange={(e) => setHeadersRaw(e.target.value)} rows={4} />
             <label className="block text-[11px] text-[var(--text-muted)]">Body</label>
-            <textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={3}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 font-mono text-xs focus:border-[var(--accent-primary)] focus:outline-none"
-            />
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
             <div className="flex gap-2">
               <Input value={sourceIp} onChange={(e) => setSourceIp(e.target.value)} placeholder="Source IP (optional)" className="font-mono" />
               <Button className="shrink-0 whitespace-nowrap" onClick={() => testMutation.mutate()} disabled={testMutation.isPending}>
                 {testMutation.isPending ? "Matching…" : "Run match"}
               </Button>
             </div>
-            {testMutation.error && <p className="text-xs text-rose-500">{(testMutation.error as Error).message}</p>}
+            {testMutation.error && <p className="text-xs text-[var(--heat-2)]">{(testMutation.error as Error).message}</p>}
           </div>
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">

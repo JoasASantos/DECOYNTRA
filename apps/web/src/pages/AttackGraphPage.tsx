@@ -95,7 +95,7 @@ export function AttackGraphPage() {
         </Card>
 
         <Card className="p-4 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <h3 className="text-xs font-semibold text-[var(--text-muted)]">
             Defensive Choke Points
           </h3>
           {(graph?.choke_points ?? []).map((cp) => (

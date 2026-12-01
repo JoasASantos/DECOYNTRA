@@ -181,9 +181,21 @@ export interface LiveConnector {
   last_status: string;
   last_error: string;
   last_dispatch_at: string | null;
+  queue: { pending: number; delivered: number; dead: number };
   created_at: string;
   updated_at: string;
   taxii?: { discovery_url: string; api_root: string; username: string; password: string; note: string };
+}
+
+export interface ConnectorDeliveryItem {
+  id: string;
+  status: "pending" | "delivered" | "dead";
+  attempts: number;
+  last_error: string;
+  next_attempt_at: string | null;
+  created_at: string;
+  delivered_at: string | null;
+  alert: { id: string; rule_id: string; title: string; severity: string; agent_framework: string | null };
 }
 
 export interface ConnectorActionResult {

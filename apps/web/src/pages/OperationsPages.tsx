@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus, ShieldCheck } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { formatDateTime } from "../lib/time";
 import type { AuthUser, CommandCenterMetrics, DeceptionCampaign } from "../types";
 import { Badge, Button, Card, Input } from "../components/ui/primitives";
 import { ConnectorsPanel } from "./ConnectorsPanel";
@@ -202,7 +203,7 @@ export function AuditLogsPage() {
     <div className="space-y-4">
       <Card className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs">
-          <ShieldCheck className={`h-4 w-4 ${verify?.valid ? "text-emerald-500" : "text-rose-500"}`} />
+          <ShieldCheck className={`h-4 w-4 ${verify?.valid ? "text-[var(--ok)]" : "text-[var(--heat-2)]"}`} />
           <span>
             Hash Chain Integrity: <strong>{verify?.valid ? "VERIFIED" : "INVALID"}</strong> ({verify?.entries_verified ?? 0} entries checked)
           </span>
@@ -226,7 +227,7 @@ export function AuditLogsPage() {
           <tbody className="divide-y divide-[var(--border-subtle)]">
             {logs.map((l) => (
               <tr key={l.id}>
-                <td className="py-2 text-[var(--text-muted)]">{new Date(l.created_at).toLocaleString()}</td>
+                <td className="py-2 text-[var(--text-muted)]">{formatDateTime(l.created_at)}</td>
                 <td className="py-2 font-mono">{l.actor_role}</td>
                 <td className="py-2 font-medium">{l.action}</td>
                 <td className="py-2">{l.resource_type}</td>
@@ -296,7 +297,7 @@ export function ReportsAndSettingsPage({ mode, user }: { mode: "reports" | "sett
         </div>
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
           <div className="text-[var(--text-muted)]">Credential Protection</div>
-          <div className="mt-1 flex items-center gap-1.5 text-emerald-500">
+          <div className="mt-1 flex items-center gap-1.5 text-[var(--ok)]">
             <CheckCircle2 className="h-3.5 w-3.5" /> Argon2id + Deception Edge Secret Redaction
           </div>
         </div>

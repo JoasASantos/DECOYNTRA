@@ -235,7 +235,7 @@ export function DeceptionFabricPage() {
                     </Badge>
                   </td>
                   <td className="py-3 pr-3">
-                    <span className="inline-flex items-center gap-1 text-emerald-500">
+                    <span className="inline-flex items-center gap-1 text-[var(--ok)]">
                       <ShieldCheck className="h-3.5 w-3.5" /> {a.isolation_status}
                     </span>
                   </td>

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Inbox,
   Copy,
   KeyRound,
   Plug,
@@ -14,8 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "../lib/api";
-import type { ConnectorActionResult, ConnectorTypeSpec, LiveConnector } from "../types";
-import { Badge, Button, Card, Input, Select } from "../components/ui/primitives";
+import { toast } from "../lib/toast";
+import { formatDateTime, timeAgo } from "../lib/time";
+import type { ConnectorActionResult, ConnectorDeliveryItem, ConnectorTypeSpec, LiveConnector } from "../types";
+import { Badge, Button, Card, Input, Select, severityVariant } from "../components/ui/primitives";
 
 const FIELD_META: Record<string, { label: string; placeholder?: string; kind?: "number" | "list" }> = {
   base_url: { label: "Base URL", placeholder: "https://siem.example.com" },
@@ -72,6 +75,93 @@ function CopyField({ label, value }: { label: string; value: string }) {
           <Copy className="h-3.5 w-3.5" />
         </Button>
       </div>
+    </div>
+  );
+}
+
+function DeliveryQueue({ connector }: { connector: LiveConnector }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const { pending, delivered, dead } = connector.queue ?? { pending: 0, delivered: 0, dead: 0 };
+  const list = useQuery({
+    queryKey: ["connector-deliveries", connector.id],
+    queryFn: () => apiFetch<{ items: ConnectorDeliveryItem[] }>(`/connectors/${connector.id}/deliveries?limit=20`),
+    enabled: open,
+  });
+  const retry = useMutation({
+    mutationFn: () =>
+      apiFetch<{ requeued: number; delivered: number }>(`/connectors/${connector.id}/deliveries/retry`, { method: "POST" }),
+    meta: { errorMessage: "Couldn't retry deliveries" },
+    onSuccess: (r) => {
+      toast[r.delivered ? "success" : "info"](
+        r.delivered ? `Delivered ${r.delivered} alert${r.delivered === 1 ? "" : "s"}` : `Re-queued ${r.requeued}; still failing`
+      );
+      qc.invalidateQueries({ queryKey: ["live-connectors"] });
+      qc.invalidateQueries({ queryKey: ["connector-deliveries", connector.id] });
+    },
+  });
+  if (!pending && !delivered && !dead) return null;
+
+  return (
+    <div className="mt-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-[12.5px]">
+        <Inbox className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+        <span className="tabular">
+          <span className="font-medium">{delivered}</span> <span className="text-[var(--text-muted)]">delivered</span>
+        </span>
+        {pending > 0 && (
+          <span className="tabular" title="Waiting for the next retry">
+            <span className="font-medium text-[var(--heat-1)]">{pending}</span> <span className="text-[var(--text-muted)]">retrying</span>
+          </span>
+        )}
+        {dead > 0 && (
+          <span className="tabular" title="Gave up after all retries">
+            <span className="font-medium text-[var(--heat-2)]">{dead}</span> <span className="text-[var(--text-muted)]">failed</span>
+          </span>
+        )}
+        <span className="ml-auto flex gap-1">
+          {(pending > 0 || dead > 0) && (
+            <Button size="sm" variant="ghost" disabled={retry.isPending} onClick={() => retry.mutate()}>
+              <RotateCcw className="h-3.5 w-3.5" /> {retry.isPending ? "Retrying…" : "Retry now"}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            {open ? "Hide" : "Deliveries"}
+          </Button>
+        </span>
+      </div>
+      {open && (
+        <ul className="max-h-60 divide-y divide-[var(--border-subtle)] overflow-y-auto border-t border-[var(--border-subtle)]">
+          {list.isLoading && <li className="px-3 py-3 text-[12.5px] text-[var(--text-muted)]">Loading deliveries…</li>}
+          {list.data?.items.map((d) => (
+            <li key={d.id} className="flex items-start gap-2.5 px-3 py-2 text-[12.5px]">
+              <Badge variant={d.status === "delivered" ? "success" : d.status === "dead" ? "critical" : "warning"}>
+                {d.status === "pending" ? "retrying" : d.status === "dead" ? "failed" : "delivered"}
+              </Badge>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={severityVariant(d.alert.severity)} className="capitalize">
+                    {d.alert.severity}
+                  </Badge>
+                  <span className="truncate">{d.alert.title}</span>
+                </div>
+                {d.last_error && d.status !== "delivered" && (
+                  <div className="mt-0.5 truncate text-[var(--text-muted)]" title={d.last_error}>
+                    {d.last_error}
+                  </div>
+                )}
+              </div>
+              <span className="shrink-0 text-right text-[var(--text-muted)]">
+                {d.status === "pending" && d.next_attempt_at
+                  ? `attempt ${d.attempts + 1} soon`
+                  : d.status === "dead"
+                    ? `${d.attempts} attempts`
+                    : timeAgo(d.delivered_at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -157,7 +247,7 @@ function CreateConnectorForm({
             <label key={k} className="space-y-1 text-xs">
               <span className="text-[var(--text-muted)]">
                 {FIELD_META[k]?.label ?? k}
-                {spec.required.includes(k) && <span className="text-rose-500"> *</span>}
+                {spec.required.includes(k) && <span className="text-[var(--heat-2)]"> *</span>}
               </span>
               <Input
                 value={config[k] ?? ""}
@@ -180,7 +270,7 @@ function CreateConnectorForm({
               <label key={k} className="space-y-1 text-xs">
                 <span className="text-[var(--text-muted)]">
                   {FIELD_META[k]?.label ?? k}
-                  {spec.required_secrets?.includes(k) && <span className="text-rose-500"> *</span>}
+                  {spec.required_secrets?.includes(k) && <span className="text-[var(--heat-2)]"> *</span>}
                 </span>
                 <Input
                   type="password"
@@ -215,7 +305,7 @@ function CreateConnectorForm({
         </div>
       )}
 
-      {create.error && <p className="mt-3 text-xs text-rose-500">{(create.error as Error).message}</p>}
+      {create.error && <p className="mt-3 text-xs text-[var(--heat-2)]">{(create.error as Error).message}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="secondary" size="sm" onClick={onCancel}>
           Cancel
@@ -295,13 +385,13 @@ function ConnectorCard({
       </div>
 
       {connector.last_error && (
-        <p className="mt-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-500">
+        <p className="mt-2 rounded-md border border-[color-mix(in_srgb,var(--heat-2)_30%,transparent)] bg-[var(--heat-soft)] p-2 text-[11px] text-[var(--heat-2)]">
           {connector.last_error}
         </p>
       )}
       <div className="mt-2 text-[11px] text-[var(--text-muted)]">
         {connector.secrets_configured.length > 0 && <>secrets: {connector.secrets_configured.join(", ")} · </>}
-        {connector.last_dispatch_at ? `last activity ${new Date(connector.last_dispatch_at).toLocaleString()}` : "no activity yet"}
+        {connector.last_dispatch_at ? `last activity ${formatDateTime(connector.last_dispatch_at)}` : "no activity yet"}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -367,9 +457,10 @@ function ConnectorCard({
         </Button>
       </div>
 
+      {caps.includes("alerts") && <DeliveryQueue connector={connector} />}
       {action.isPending && <p className="mt-2 text-[11px] text-[var(--text-muted)]">Working…</p>}
       {result && !action.isPending && (
-        <p className={`mt-2 text-[11px] ${result.res?.ok ? "text-emerald-500" : "text-rose-500"}`}>
+        <p className={`mt-2 text-[11px] ${result.res?.ok ? "text-[var(--ok)]" : "text-[var(--heat-2)]"}`}>
           {result.action}:{" "}
           {result.error ??
             [
@@ -382,7 +473,7 @@ function ConnectorCard({
         </p>
       )}
       {(patch.error || remove.error || rotate.error) && (
-        <p className="mt-2 text-[11px] text-rose-500">{((patch.error || remove.error || rotate.error) as Error).message}</p>
+        <p className="mt-2 text-[11px] text-[var(--heat-2)]">{((patch.error || remove.error || rotate.error) as Error).message}</p>
       )}
     </Card>
   );
@@ -422,10 +513,10 @@ export function ConnectorsPanel() {
       </div>
 
       {credentials && (
-        <Card className="border-amber-500/40 p-4">
+        <Card className="border-[color-mix(in_srgb,var(--heat-1)_40%,transparent)] p-4">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <KeyRound className="h-4 w-4 text-amber-500" /> TAXII credentials — shown only once
+              <KeyRound className="h-4 w-4 text-[var(--heat-1)]" /> TAXII credentials — shown only once
             </h3>
             <Button size="sm" variant="ghost" onClick={() => setCredentials(null)} aria-label="Dismiss">
               <X className="h-4 w-4" />

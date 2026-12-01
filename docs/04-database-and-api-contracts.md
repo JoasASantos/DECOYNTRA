@@ -50,6 +50,7 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 
 - `GET /connectors/types` — config/secret fields and capabilities per type: `elastic`, `splunk_hec`, `microsoft_sentinel`, `misp`, `taxii_client`, `taxii_server`.
 - `GET/POST /connectors`, `GET/PATCH/DELETE /connectors/{id}` — secrets write-only (only key names are returned); create/update/delete audited.
+- `GET /connectors/{id}/deliveries` (`status`: pending | delivered | dead) and `POST /connectors/{id}/deliveries/retry` — durable outbox (table `connector_deliveries`, RLS). Alerts are enqueued with the alert itself, claimed with a 120 s lease (safe across replicas), retried with exponential backoff (`CONNECTOR_RETRY_BASE_SECONDS`, default 30 s, capped at 1 h) and dead-lettered after `CONNECTOR_MAX_ATTEMPTS` (default 6). The API runs the poller every `CONNECTOR_OUTBOX_INTERVAL_SECONDS` (default 15; `0` disables). Disabled connectors pause without consuming attempts.
 - `POST /connectors/{id}/test` · `/send-recent-alerts` · `/push-indicators` (`scope`: `agent_catalog` | `tenant`) · `/pull-indicators` · `/rotate-token` (TAXII server).
 - Table `integration_connectors` (RLS): `connector_type`, `config_json`, `secret_ciphertext` (Fernet), `access_token_hash` (SHA-256, TAXII server), `min_severity`, `forward_alerts`, `last_status`, `last_error`.
 

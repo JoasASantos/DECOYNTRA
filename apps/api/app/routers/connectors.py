@@ -11,17 +11,25 @@ from agent_stix import catalog_to_stix, tenant_indicators_to_stix
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from integration_connectors import CONNECTOR_SPECS, ConnectorError, build_connector
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.secret_box import seal, token_digest, unseal
 from app.core.security import Principal, Role, get_current_principal, require_roles
-from app.db.models import DeceptionEventRecord, IntegrationConnector, SentinelAlert, ThreatIndicatorRecord
+from app.db.models import ConnectorDelivery, DeceptionEventRecord, IntegrationConnector, SentinelAlert, ThreatIndicatorRecord
 from app.db.session import get_db, set_tenant_rls_context
 from app.services.audit import record_audit_event
-from app.services.connector_dispatch import SEVERITY_RANK, instantiate, record_result, run_safely
+from app.services.connector_dispatch import (
+    SEVERITY_RANK,
+    delivery_counts,
+    instantiate,
+    process_tenant,
+    record_result,
+    run_safely,
+    utcnow,
+)
 
 router = APIRouter(prefix="/connectors", tags=["SIEM & Threat-Intel Connectors"])
 
@@ -73,7 +81,7 @@ def _types() -> dict[str, dict[str, Any]]:
     return out
 
 
-def _serialize(row: IntegrationConnector) -> dict[str, Any]:
+def _serialize(row: IntegrationConnector, queue: dict[str, int] | None = None) -> dict[str, Any]:
     secret_keys = sorted(unseal(row.secret_ciphertext).keys()) if row.secret_ciphertext else []
     return {
         "id": row.id, "connector_type": row.connector_type, "name": row.name, "enabled": row.enabled,
@@ -83,6 +91,7 @@ def _serialize(row: IntegrationConnector) -> dict[str, Any]:
         "taxii_token_configured": bool(row.access_token_hash),
         "last_status": row.last_status, "last_error": row.last_error,
         "last_dispatch_at": row.last_dispatch_at.isoformat() if row.last_dispatch_at else None,
+        "queue": queue or {"pending": 0, "delivered": 0, "dead": 0},
         "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
     }
 
@@ -126,7 +135,8 @@ def list_connectors(principal: Principal = Depends(get_current_principal), db: S
     set_tenant_rls_context(db, principal.tenant_id)
     rows = db.scalars(select(IntegrationConnector).where(IntegrationConnector.tenant_id == principal.tenant_id)
                       .order_by(IntegrationConnector.created_at)).all()
-    return [_serialize(r) for r in rows]
+    counts = delivery_counts(db, principal.tenant_id)
+    return [_serialize(r, counts.get(r.id)) for r in rows]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -356,3 +366,52 @@ async def pull_indicators(
     if not result:
         return {"ok": False, "connector": row.connector_type, "detail": error}
     return {**result.summary(), "imported": added}
+
+
+@router.get("/{connector_id}/deliveries")
+def list_deliveries(
+    connector_id: str,
+    status_filter: Literal["pending", "delivered", "dead"] | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=200),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """Outbox for one connector: what is queued, what was delivered, and what gave up after all retries."""
+    row = _get(db, principal, connector_id)
+    stmt = select(ConnectorDelivery).where(
+        ConnectorDelivery.tenant_id == principal.tenant_id, ConnectorDelivery.connector_id == row.id)
+    if status_filter:
+        stmt = stmt.where(ConnectorDelivery.status == status_filter)
+    items = db.scalars(stmt.order_by(desc(ConnectorDelivery.created_at)).limit(limit)).all()
+    out = []
+    for d in items:
+        payload = json.loads(d.payload_json)
+        out.append({
+            "id": d.id, "status": d.status, "attempts": d.attempts, "last_error": d.last_error,
+            "next_attempt_at": d.next_attempt_at.isoformat() if d.status == "pending" else None,
+            "created_at": d.created_at.isoformat(),
+            "delivered_at": d.delivered_at.isoformat() if d.delivered_at else None,
+            "alert": {k: payload.get(k) for k in ("id", "rule_id", "title", "severity", "agent_framework")},
+        })
+    return {"counts": delivery_counts(db, principal.tenant_id).get(row.id, {"pending": 0, "delivered": 0, "dead": 0}),
+            "items": out}
+
+
+@router.post("/{connector_id}/deliveries/retry")
+async def retry_deliveries(
+    connector_id: str,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    """Re-queue dead deliveries (and pull pending ones forward), then attempt them now."""
+    row = _get(db, principal, connector_id)
+    res = db.execute(
+        update(ConnectorDelivery)
+        .where(ConnectorDelivery.tenant_id == principal.tenant_id, ConnectorDelivery.connector_id == row.id,
+               ConnectorDelivery.status.in_(["dead", "pending"]))
+        .values(status="pending", attempts=0, next_attempt_at=utcnow())
+    )
+    _audit(db, principal, "connectors.deliveries_requeued", row, {"count": res.rowcount})
+    db.commit()
+    totals = await process_tenant(db.get_bind(), principal.tenant_id, [row.id])
+    return {"requeued": res.rowcount, **totals}
