@@ -71,11 +71,12 @@ class Engagement:
     delay_ms: int = 0
     canaries_issued: list[str] = field(default_factory=list)
     maze_page: bool = False
+    followed_link: bool = False  # this request targeted a link the lure itself served to this session
 
     def summary(self) -> dict[str, Any]:
         return {
             "engaged": self.engaged, "tactics": self.tactics, "delay_ms": self.delay_ms,
-            "canaries_issued": self.canaries_issued, "maze_page": self.maze_page,
+            "canaries_issued": self.canaries_issued, "maze_page": self.maze_page, "followed_link": self.followed_link,
         }
 
 
@@ -87,7 +88,7 @@ class SessionMemory:
         self._data: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
     def touch(self, key: str) -> dict[str, Any]:
-        item = self._data.pop(key, None) or {"requests": 0, "engaged": False}
+        item = self._data.pop(key, None) or {"requests": 0, "engaged": False, "links": set()}
         item["requests"] += 1
         self._data[key] = item
         while len(self._data) > self.capacity:

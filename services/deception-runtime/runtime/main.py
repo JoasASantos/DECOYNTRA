@@ -226,6 +226,9 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     engagement = Engagement(engaged=should_engage(policy, best_tier, state["engaged"]))
     if engagement.engaged:
         state["engaged"] = True
+    # Did the client go where a previous synthetic response told it to? (Strong sign of an adaptive agent.)
+    request_path = "/" + full_path.strip("/")
+    engagement.followed_link = request_path in state["links"] or request_path.split("?")[0] in state["links"]
 
     event = DeceptionEvent(
         tenant_id=matched.tenant_id,
@@ -268,6 +271,9 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
         if policy.maze and subpath not in matched.routes:
             body, issued = maze_page(CANARY_SECRET, *ids, matched.endpoint_path, subpath, with_canary=policy.canaries)
             status_code, content_type = 200, "application/json"
+            served = [link["href"] for link in body.get("_links", [])] + [body.get("pagination", {}).get("next", "")]
+            if len(state["links"]) < 400:
+                state["links"].update(h for h in served if h)
             engagement.maze_page = True
             engagement.tactics.append("maze")
             engagement.canaries_issued += issued
@@ -284,6 +290,8 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
             ENGAGEMENTS.labels(tactic=t).inc()
 
     event.redacted_payload["counter_agent"] = engagement.summary() if engagement.engaged else None
+    if not engagement.engaged and engagement.followed_link:
+        event.redacted_payload["counter_agent"] = {"engaged": False, "followed_link": True}
     await _emit_event(event)
     if engagement.delay_ms and TARPIT_SLEEP_SCALE > 0:
         await asyncio.sleep(engagement.delay_ms / 1000 * TARPIT_SLEEP_SCALE)

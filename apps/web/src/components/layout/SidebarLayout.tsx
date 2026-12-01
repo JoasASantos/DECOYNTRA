@@ -40,7 +40,7 @@ function NavList({
           {!collapsed && <div className="px-2.5 pb-1.5 text-[12px] font-medium text-[var(--text-muted)]">{group}</div>}
           {collapsed && <div className="mx-3 mb-2 border-t border-[var(--border-subtle)]" />}
           <ul className="space-y-px">
-            {ROUTES.filter((r) => r.group === group).map((item) => {
+            {ROUTES.filter((r) => r.group === group && !r.hidden).map((item) => {
               const Icon = item.icon;
               const active = activeRoute === item.id;
               return (
@@ -62,7 +62,7 @@ function NavList({
                     {!collapsed && (
                       <>
                         <span className="flex-1 truncate">{item.label}</span>
-                        {item.status === "planned" && <span className="text-[11.5px] text-[var(--text-muted)]/80">soon</span>}
+                        {item.status === "core" && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" title="Core capability" />}
                         {item.status === "experimental" && <span className="text-[11.5px] text-[var(--heat-1)]">beta</span>}
                       </>
                     )}

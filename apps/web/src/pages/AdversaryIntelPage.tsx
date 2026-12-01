@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Crosshair, Download, ShieldAlert } from "lucide-react";
+import { Activity, Crosshair, Download, ShieldAlert, Sparkles } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { apiTime, formatDateTime, timeAgo } from "../lib/time";
-import type { SentinelAlert, TelemetryEvent } from "../types";
+import type { Adaptation, BehaviorLabel, BehaviorProfile, SentinelAlert, TelemetryEvent } from "../types";
+import { toast } from "../lib/toast";
 import {
   Badge,
   Button,
@@ -42,6 +43,144 @@ const CLOSED = new Set(["contained", "resolved", "false_positive"]);
 
 function riskColor(score: number) {
   return score >= 90 ? "var(--heat-3)" : score >= 75 ? "var(--heat-2)" : score >= 50 ? "var(--heat-1)" : "var(--border-strong)";
+}
+
+const BEHAVIOR_TONE: Record<BehaviorLabel, "critical" | "warning" | "accent" | "success" | "neutral"> = {
+  llm_agent_likely: "critical",
+  automated_scanner: "warning",
+  scripted_automation: "accent",
+  human_likely: "success",
+  inconclusive: "neutral",
+};
+const BEHAVIOR_TEXT: Record<BehaviorLabel, string> = {
+  llm_agent_likely: "LLM agent likely",
+  automated_scanner: "Automated scanner",
+  scripted_automation: "Scripted automation",
+  human_likely: "Human likely",
+  inconclusive: "Inconclusive",
+};
+
+function Metric({ label, value, hint, color }: { label: string; value: string; hint: string; color?: string }) {
+  return (
+    <div className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] px-3 py-2.5" title={hint}>
+      <div className="text-[12px] text-[var(--text-muted)]">{label}</div>
+      <div className="tabular mt-0.5 text-[20px] leading-6 font-semibold" style={{ color }}>
+        {value}
+      </div>
+      <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">{hint}</div>
+    </div>
+  );
+}
+
+function BehaviorPanel({ profile }: { profile: BehaviorProfile }) {
+  const qc = useQueryClient();
+  const feedback = useMutation({
+    mutationFn: (label: BehaviorLabel) =>
+      apiFetch(`/sentinel/sessions/${encodeURIComponent(profile.session_id)}/profile/feedback`, {
+        method: "POST",
+        body: JSON.stringify({ label }),
+      }),
+    meta: { successMessage: "Thanks, recorded for model calibration", errorMessage: "Couldn't record feedback" },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sentinel-alerts"] }),
+  });
+  const scores = Object.entries(profile.scores).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
+  return (
+    <section className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Activity className="h-4 w-4 text-[var(--accent-primary)]" />
+        <h3 className="text-[13.5px] font-semibold">Behaviour</h3>
+        <Badge variant={BEHAVIOR_TONE[profile.label]}>{profile.label_text}</Badge>
+        <span className="text-[12.5px] text-[var(--text-muted)]">
+          {Math.round(profile.confidence * 100)}% confidence from {profile.sample_size} request{profile.sample_size === 1 ? "" : "s"}
+        </span>
+      </div>
+      <div className="mt-3 grid gap-4 md:grid-cols-[1fr_200px]">
+        <ul className="space-y-1.5 text-[12.5px]">
+          {profile.evidence.slice(0, 5).map((e, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--accent-primary)]" />
+              <span>
+                {e.note}{" "}
+                <code className="text-[11.5px] text-[var(--text-muted)]">
+                  {e.feature}={e.value}
+                </code>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="space-y-1">
+          {scores.map(([k, v]) => (
+            <div key={k} className="flex items-center gap-2 text-[11.5px]">
+              <span className="w-24 truncate text-[var(--text-muted)]">{BEHAVIOR_TEXT[k as BehaviorLabel]}</span>
+              <div className="h-1.5 flex-1 rounded-full bg-[var(--bg-elevated)]">
+                <div className="h-1.5 rounded-full bg-[var(--accent-primary)]" style={{ width: `${(v ?? 0) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3 text-[12.5px]">
+        <span className="text-[var(--text-muted)]">{profile.analyst_label ? "Your label:" : "Is this right?"}</span>
+        <Select
+          value={profile.analyst_label ?? ""}
+          onChange={(e) => e.target.value && feedback.mutate(e.target.value as BehaviorLabel)}
+          className="h-8 w-60"
+          aria-label="Analyst behaviour label"
+        >
+          <option value="">Choose the real behaviour</option>
+          {(Object.keys(BEHAVIOR_TEXT) as BehaviorLabel[]).map((k) => (
+            <option key={k} value={k}>
+              {BEHAVIOR_TEXT[k]}
+            </option>
+          ))}
+        </Select>
+        <span className="text-[var(--text-muted)]">Used to calibrate the model; never overwrites it.</span>
+      </div>
+    </section>
+  );
+}
+
+function AdaptationPanel({ items }: { items: Adaptation[] }) {
+  const qc = useQueryClient();
+  const apply = useMutation({
+    mutationFn: (a: Adaptation) =>
+      a.action?.type === "set_counter_agent"
+        ? apiFetch(`/mirage/assets/${a.action.asset_id}/counter-agent`, { method: "PUT", body: JSON.stringify(a.action.config) })
+        : Promise.resolve(null),
+    meta: { errorMessage: "Couldn't apply the adaptation" },
+    onSuccess: (_r, a) => {
+      toast.success("Adaptation applied", a.title);
+      ["sentinel-alerts", "mirage-assets", "audit-logs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+  return (
+    <section className="rounded-[var(--radius-inner)] border border-[color-mix(in_srgb,var(--accent-primary)_30%,transparent)] bg-[var(--accent-soft)] p-4">
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" />
+        <h3 className="text-[13.5px] font-semibold">Recommended deception adaptation</h3>
+      </div>
+      <ul className="mt-2 space-y-2.5">
+        {items.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 text-[13px]">
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">{a.title}</div>
+              <div className="text-[12.5px] text-[var(--text-muted)]">{a.rationale}</div>
+            </div>
+            {a.action?.type === "set_counter_agent" && (
+              <Button size="sm" onClick={() => apply.mutate(a)} disabled={apply.isPending}>
+                Apply
+              </Button>
+            )}
+            {a.action?.type === "open_integrations" && (
+              <Button size="sm" variant="secondary" onClick={() => (window.location.hash = "/integrations")}>
+                Open integrations
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function AlertDetail({ alert }: { alert: SentinelAlert }) {
@@ -91,18 +230,23 @@ function AlertDetail({ alert }: { alert: SentinelAlert }) {
           <h2 className="mt-2 text-[18px] leading-6 font-semibold">{alert.title}</h2>
           <p className="mt-1 max-w-[72ch] text-[13.5px] text-[var(--text-muted)]">{alert.explanation}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <div className="tabular text-[24px] leading-7 font-semibold" style={{ color: riskColor(alert.risk_score) }}>
-              {alert.risk_score}
-            </div>
-            <div className="text-[12px] text-[var(--text-muted)]">risk, {Math.round(alert.confidence * 100)}% conf.</div>
-          </div>
-          <Button size="sm" variant="secondary" onClick={exportJson} title="Download alert and session timeline as JSON">
-            <Download className="h-3.5 w-3.5" /> Export
-          </Button>
-        </div>
+        <Button size="sm" variant="secondary" onClick={exportJson} title="Download alert and session timeline as JSON">
+          <Download className="h-3.5 w-3.5" /> Export
+        </Button>
       </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <Metric label="Risk" value={String(alert.risk_score)} hint="How dangerous the activity is" color={riskColor(alert.risk_score)} />
+        <Metric label="Detection confidence" value={`${Math.round(alert.confidence * 100)}%`} hint="That this is hostile activity" />
+        <Metric
+          label="Tool attribution"
+          value={attribution?.attributed_framework ? `${Math.round(attribution.confidence * 100)}%` : "—"}
+          hint={attribution?.attributed_framework ? `${attribution.attributed_framework}, ${attribution.best_tier} evidence` : "No framework-exclusive evidence"}
+        />
+      </div>
+
+      {alert.recommended_adaptations && alert.recommended_adaptations.length > 0 && <AdaptationPanel items={alert.recommended_adaptations} />}
+      {alert.behavior && <BehaviorPanel profile={alert.behavior} />}
 
       {attribution && (
         <div className="rounded-[var(--radius-inner)] border border-[color-mix(in_srgb,var(--heat-2)_30%,transparent)] bg-[var(--heat-soft)] p-4">
@@ -261,10 +405,23 @@ export function AdversaryIntelPage() {
     }),
     [alerts]
   );
-  const visible = alerts
+  const visibleAlerts = alerts
     .filter((a) => queue === "all" || (queue === "closed" ? CLOSED.has(a.status) : a.status === queue))
-    .filter((a) => !agentsOnly || a.rule_id.startsWith("SENTINEL-AGENT"));
-  const selected = alerts.find((a) => a.id === selectedId) ?? visible[0] ?? null;
+    .filter((a) => !agentsOnly || a.rule_id.startsWith("SENTINEL-AGENT") || a.rule_id.startsWith("SENTINEL-BEHAV") || a.behavior?.label === "llm_agent_likely");
+  // One investigation per session: repeated detections collapse into a single row with a count.
+  const investigations = useMemo(() => {
+    const m = new Map<string, SentinelAlert[]>();
+    for (const a of visibleAlerts) m.set(a.session_id, [...(m.get(a.session_id) ?? []), a]);
+    return [...m.entries()]
+      .map(([session, list]) => {
+        const sorted = [...list].sort((x, y) => y.risk_score - x.risk_score || apiTime(y.created_at) - apiTime(x.created_at));
+        return { session, alerts: sorted, lead: sorted[0], last: Math.max(...list.map((x) => apiTime(x.created_at))) };
+      })
+      .sort((a, b) => b.lead.risk_score - a.lead.risk_score || b.last - a.last);
+  }, [visibleAlerts]);
+  const selectedInv = investigations.find((i) => i.alerts.some((a) => a.id === selectedId)) ?? investigations[0] ?? null;
+  const selected = selectedInv?.alerts.find((a) => a.id === selectedId) ?? selectedInv?.lead ?? null;
+  const visible = investigations;
 
   return (
     <div className="space-y-5">
@@ -304,10 +461,11 @@ export function AdversaryIntelPage() {
                 </EmptyState>
               </li>
             )}
-            {visible.map((al) => {
-              const active = selected?.id === al.id;
+            {visible.map((inv) => {
+              const al = inv.lead;
+              const active = selectedInv?.session === inv.session;
               return (
-                <li key={al.id}>
+                <li key={inv.session}>
                   <button
                     role="option"
                     aria-selected={active}
@@ -321,7 +479,11 @@ export function AdversaryIntelPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13.5px] font-medium">{al.title}</span>
-                        <span className="shrink-0 text-[12px] text-[var(--text-muted)]">{timeAgo(al.created_at)}</span>
+                        <span className="shrink-0 text-[12px] text-[var(--text-muted)]">{timeAgo(new Date(inv.last).toISOString())}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate font-mono text-[11.5px] text-[var(--text-muted)]">
+                        {inv.session}
+                        {inv.alerts.length > 1 && <span className="font-sans">, {inv.alerts.length} detections</span>}
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
                         <Badge variant={severityVariant(al.severity)} className="capitalize">
@@ -331,6 +493,9 @@ export function AdversaryIntelPage() {
                           <Badge variant={al.agent_framework ? "critical" : "warning"}>
                             <Crosshair className="h-3 w-3" /> {al.agent_framework ?? "agent technique"}
                           </Badge>
+                        )}
+                        {al.behavior && al.behavior.label !== "inconclusive" && (
+                          <Badge variant={BEHAVIOR_TONE[al.behavior.label]}>{al.behavior.label_text}</Badge>
                         )}
                         {al.status !== "open" && <span>{STATUS_LABEL[al.status] ?? al.status}</span>}
                       </span>
@@ -344,7 +509,27 @@ export function AdversaryIntelPage() {
 
         <Card className="p-6">
           {selected ? (
-            <AlertDetail alert={selected} />
+            <>
+              {selectedInv && selectedInv.alerts.length > 1 && (
+                <div className="-mt-1 mb-4 flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] pb-3">
+                  <span className="mr-1 text-[12.5px] text-[var(--text-muted)]">{selectedInv.alerts.length} detections in this session</span>
+                  {selectedInv.alerts.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => setSelectedId(a.id)}
+                      className={cn(
+                        "cursor-pointer rounded-[var(--radius-chip)] border px-2 py-0.5 font-mono text-[11.5px]",
+                        a.id === selected.id ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                      )}
+                      title={`${a.title} (${timeAgo(a.created_at)})`}
+                    >
+                      {a.rule_id.replace("SENTINEL-", "")}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <AlertDetail alert={selected} />
+            </>
           ) : (
             <EmptyState icon={ShieldAlert} title="Select a detection" className="border-0">
               The evidence, agent attribution and session timeline appear here.

@@ -58,19 +58,8 @@ function PageFallback() {
   );
 }
 
-const PLANNED: Partial<Record<NavRoute, { title: string; moduleCode: string; summary: string }>> = {
-  mtd: { title: "MORPH — Moving Target Defense", moduleCode: "03", summary: "Policy-driven rotation of synthetic assets, short-lived identity recommendations, and configuration drift analysis." },
-  "digital-twin": { title: "TWIN — Cyber Digital Twin", moduleCode: "04", summary: "Logical environment representation and isolated graph simulation for evaluating defensive postures." },
-  exposures: { title: "ZERO — Exposure Containment Engine", moduleCode: "05", summary: "Authorized CVE/CVSS/CISA KEV prioritization and virtual patching approval workflows." },
-  "threat-hunting": { title: "HUNT — Adversarial Threat Hunting", moduleCode: "06", summary: "Deep behavioral correlation, investigation workspaces, and STIX 2.1 bundle export." },
-  validation: { title: "PROOF — Continuous Defensive Security Validation", moduleCode: "09", summary: "Controlled lab replay scenarios for verifying detection coverage and regression testing." },
-  "research-lab": { title: "Research Lab", moduleCode: "LAB", summary: "Static vs adaptive deception benchmarks, false-positive metrics, and time-to-detection experiments." },
-};
-
 function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: AuthUser; liveEvents: TelemetryEvent[]; navigate: (r: NavRoute) => void }) {
   const P = PAGES;
-  const planned = PLANNED[route];
-  if (planned) return <P.PlannedModulePage {...planned} />;
   switch (route) {
     case "command-center":
       return <P.CommandCenterPage liveEvents={liveEvents} onNavigate={navigate} />;
@@ -88,8 +77,10 @@ function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: Au
       return <P.AttackGraphPage />;
     case "defensive-agents":
       return <P.DefensiveAgentsPage />;
-    case "friction":
-      return <P.FrictionPage />;
+    case "adaptive-deception":
+      return <P.AdaptiveDeceptionPage onNavigate={navigate} />;
+    case "validation":
+      return <P.FrictionPage onNavigate={navigate} />;
     case "integrations":
       return <P.IntegrationsPage />;
     case "audit-logs":
@@ -97,7 +88,7 @@ function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: Au
     case "reports":
       return <P.ReportsAndSettingsPage mode="reports" user={user} />;
     case "settings":
-      return <P.ReportsAndSettingsPage mode="settings" user={user} />;
+      return <P.ReportsAndSettingsPage mode="settings" user={user} onNavigate={navigate} />;
     default:
       return null;
   }

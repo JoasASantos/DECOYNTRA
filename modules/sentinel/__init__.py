@@ -35,13 +35,47 @@ class SentinelEngine:
         agent_hits: list[dict[str, Any]] | None = None,
         agent_verdict: dict[str, Any] | None = None,
         canary_reuse: list[dict[str, Any]] | None = None,
+        behavior: dict[str, Any] | None = None,
+        behavior_already_flagged: bool = False,
     ) -> SentinelFinding | None:
         finding = self._evaluate_base(event, session_event_count, distinct_paths_in_session)
         if agent_hits and agent_verdict:
-            finding = self._apply_agent_fingerprint(finding, agent_hits, agent_verdict)
+            finding = self._apply_agent_fingerprint(finding, agent_hits, agent_verdict, behavior)
         if canary_reuse:
             finding = self._apply_canary_reuse(finding, canary_reuse)
+        if behavior:
+            finding = self._apply_behavior(finding, behavior, agent_verdict or {}, behavior_already_flagged)
         return finding
+
+    @staticmethod
+    def _apply_behavior(base: SentinelFinding | None, behavior: dict[str, Any], verdict: dict[str, Any],
+                        already_flagged: bool) -> SentinelFinding | None:
+        """Behavioural fingerprinting: flags agent-like sessions that carry no known tool fingerprint."""
+        label, conf = behavior.get("label"), float(behavior.get("confidence") or 0)
+        top = [e for e in behavior.get("evidence", []) if e.get("supports") == label][:3]
+        fact = f"Behaviour profile: {behavior.get('label_text', label)} ({round(conf * 100)}% confidence, {behavior.get('sample_size', 0)} requests)."
+        if (label == "llm_agent_likely" and conf >= 0.6 and not already_flagged
+                and verdict.get("best_tier") not in {"T1", "T2"} and (base is None or base.risk_score < 86)):
+            return SentinelFinding(
+                rule_id="SENTINEL-BEHAV-001",
+                title="Autonomous agent behaviour without a known fingerprint",
+                severity=Severity.HIGH,
+                risk_score=86,
+                confidence=round(conf, 2),
+                observed_facts=(base.observed_facts if base else []) + [fact] + [f"{e['note']} ({e['feature']}={e['value']})" for e in top],
+                inferred_objectives=[{
+                    "hypothesis": "An unknown or customised autonomous agent is operating against the deception fabric",
+                    "confidence": "medium" if conf < 0.8 else "high",
+                    "note": "Classified from behaviour (pacing, following synthetic links, harvesting bait), not from tool signatures.",
+                }],
+                mitre_mappings=sorted(set(base.mitre_mappings if base else []) | {"T1595", "T1083"}),
+                explanation="Session behaviour matches adaptive autonomous agents although no catalogued tool fingerprint was seen.",
+            )
+        if base is None:
+            return None
+        if label != "inconclusive":
+            return replace(base, observed_facts=base.observed_facts + [fact])
+        return base
 
     @staticmethod
     def _apply_canary_reuse(base: SentinelFinding | None, reuse: list[dict[str, Any]]) -> SentinelFinding:
@@ -112,6 +146,7 @@ class SentinelEngine:
         base: SentinelFinding | None,
         hits: list[dict[str, Any]],
         verdict: dict[str, Any],
+        behavior: dict[str, Any] | None = None,
     ) -> SentinelFinding | None:
         """Offensive-AI-agent fingerprint rules (catalog: ThreatDefence + Raven-Gt research, see agent-signatures)."""
         tier = verdict.get("best_tier")
@@ -127,11 +162,17 @@ class SentinelEngine:
         mitre = sorted(set(base_mitre) | set(verdict.get("mitre", [])))
 
         if tier == "T1" and framework:
+            # A matched literal names the tool, but tools can be spoofed or misused: the activity only becomes critical
+            # when behaviour or context corroborates it (agent-like profile, honeytoken/metadata lure).
+            corroborated = bool(
+                (behavior and behavior.get("label") in {"llm_agent_likely", "automated_scanner"} and float(behavior.get("confidence") or 0) >= 0.6)
+                or (base and base.risk_score >= 90)
+            )
             return SentinelFinding(
                 rule_id="SENTINEL-AGENT-001",
                 title=f"Offensive AI Agent Fingerprint: {framework}",
-                severity=Severity.CRITICAL,
-                risk_score=max(96, base.risk_score if base else 0),
+                severity=Severity.CRITICAL if corroborated else Severity.HIGH,
+                risk_score=max(96 if corroborated else 82, base.risk_score if base else 0),
                 confidence=max(0.95, float(verdict.get("confidence", 0.95))),
                 observed_facts=base_facts + facts,
                 inferred_objectives=[

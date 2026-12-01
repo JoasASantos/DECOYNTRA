@@ -17,32 +17,29 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Target,
   Waypoints,
 } from "lucide-react";
 
 export type NavRoute =
   | "command-center"
-  | "deception-fabric"
-  | "campaigns"
-  | "code-deception"
   | "adversary-intelligence"
   | "offensive-agents"
-  | "mtd"
-  | "digital-twin"
-  | "exposures"
-  | "threat-hunting"
   | "attack-graph"
+  | "deception-fabric"
+  | "code-deception"
+  | "campaigns"
+  | "adaptive-deception"
   | "defensive-agents"
   | "validation"
-  | "friction"
-  | "research-lab"
   | "integrations"
+  | "settings"
+  // Reachable from context links and the command palette, not from the sidebar:
   | "reports"
-  | "audit-logs"
-  | "settings";
+  | "audit-logs";
 
-export type NavGroup = "Overview" | "Detect and attribute" | "Deceive" | "Respond" | "Platform";
+export type NavGroup = "Overview" | "Detect and attribute" | "Deceive" | "Respond and validate" | "Platform";
 
 export interface RouteDef {
   id: NavRoute;
@@ -50,54 +47,47 @@ export interface RouteDef {
   description: string;
   group: NavGroup;
   icon: ComponentType<{ className?: string }>;
-  status?: "planned" | "experimental";
+  status?: "core" | "experimental";
+  hidden?: boolean;
   keywords?: string;
 }
 
-export const NAV_GROUPS: NavGroup[] = ["Overview", "Detect and attribute", "Deceive", "Respond", "Platform"];
+export const NAV_GROUPS: NavGroup[] = ["Overview", "Detect and attribute", "Deceive", "Respond and validate", "Platform"];
 
 export const ROUTES: RouteDef[] = [
   { id: "command-center", label: "Command Center", group: "Overview", icon: Radar,
     description: "Live view of who is touching your lures and how the fabric is holding up." },
   { id: "adversary-intelligence", label: "Detections", group: "Detect and attribute", icon: ShieldAlert,
-    description: "Triage SENTINEL detections with the evidence behind each one.", keywords: "alerts sentinel adversary intelligence triage" },
+    description: "Investigations grouped by session, with behaviour, attribution and the adaptation each one suggests.",
+    keywords: "alerts sentinel sessions behaviour hunting investigations triage" },
   { id: "offensive-agents", label: "Offensive AI agents", group: "Detect and attribute", icon: Crosshair,
     description: "Which agentic attack frameworks are probing you, and the fingerprints that identify them.",
-    keywords: "signatures fingerprints attribution artex pentagi catalog" },
-  { id: "threat-hunting", label: "Threat hunting", group: "Detect and attribute", icon: Search, status: "planned",
-    description: "Correlate behaviour across sessions and export STIX 2.1 bundles.", keywords: "hunt stix indicators" },
+    keywords: "signatures fingerprints attribution artex pentagi catalog behaviour" },
   { id: "attack-graph", label: "Attack graph", group: "Detect and attribute", icon: GitBranch,
     description: "Paths adversaries took through the synthetic environment." },
   { id: "deception-fabric", label: "Deception fabric", group: "Deceive", icon: Layers,
-    description: "Provision, deploy and retire synthetic assets.", keywords: "decoys lures assets mirage deploy" },
+    description: "Provision, deploy and retire synthetic assets.", keywords: "decoys lures assets mirage deploy counter-agent" },
   { id: "code-deception", label: "Code decoys", group: "Deceive", icon: GitPullRequest,
     description: "Plant decoy credentials in your repositories and trace any use back to the file.",
     keywords: "github repository honeytoken canary deception-as-code pull request" },
   { id: "campaigns", label: "Campaigns", group: "Deceive", icon: Target,
     description: "Group lures around a detection objective and track how well they work." },
-  { id: "mtd", label: "Target rotation", group: "Deceive", icon: Waypoints, status: "planned",
-    description: "Rotate synthetic assets and identities on a policy schedule.", keywords: "morph rotation" },
-  { id: "digital-twin", label: "Digital twin", group: "Deceive", icon: Cpu, status: "planned",
-    description: "Model the environment to test defensive postures in isolation.", keywords: "twin simulation" },
-  { id: "friction", label: "Adversarial friction", group: "Deceive", icon: Gauge, status: "experimental",
-    description: "How much effort the fabric costs an attacker, per dimension.", keywords: "afi index" },
-  { id: "defensive-agents", label: "Defensive agents", group: "Respond", icon: Bot,
-    description: "Recommendations from CORTEX agents, gated by policy and human approval.", keywords: "cortex approvals ai" },
-  { id: "exposures", label: "Exposures", group: "Respond", icon: Lock, status: "planned",
-    description: "Prioritise CVEs by exploitability and approve virtual patches.", keywords: "zero cve kev" },
-  { id: "validation", label: "Security validation", group: "Respond", icon: ShieldCheck, status: "planned",
-    description: "Replay lab scenarios to confirm detections still fire.", keywords: "proof regression" },
+  { id: "adaptive-deception", label: "Adaptive deception", group: "Deceive", icon: Sparkles, status: "core",
+    description: "What the fabric learned, the adaptations it recommends, and what changed after you applied them.",
+    keywords: "adaptive engine recommendations rotation closed loop effectiveness morph" },
+  { id: "defensive-agents", label: "Adaptive defense", group: "Respond and validate", icon: Bot,
+    description: "Defensive actions proposed by CORTEX, gated by policy and human approval.", keywords: "cortex approvals ai response" },
+  { id: "validation", label: "Security validation", group: "Respond and validate", icon: ShieldCheck, status: "experimental",
+    description: "Adversarial friction and evidence that the fabric works.", keywords: "friction afi proof benchmark reports" },
   { id: "integrations", label: "Integrations", group: "Platform", icon: Network,
     description: "Send detections to your SIEM and exchange threat intel.",
-    keywords: "connectors siem elastic splunk sentinel misp taxii webhook" },
-  { id: "reports", label: "Reports", group: "Platform", icon: FileBarChart2,
-    description: "Executive and technical summaries of deception activity." },
-  { id: "audit-logs", label: "Audit log", group: "Platform", icon: CheckCircle2,
-    description: "Tamper-evident record of every action, with hash-chain verification." },
-  { id: "research-lab", label: "Research lab", group: "Platform", icon: FlaskConical, status: "planned",
-    description: "Benchmark static versus adaptive deception." },
+    keywords: "connectors siem elastic splunk sentinel misp taxii webhook cloudflare crowdstrike github" },
   { id: "settings", label: "Settings", group: "Platform", icon: Settings,
-    description: "Tenant, users and platform configuration." },
+    description: "Workspace, audit log and reports.", keywords: "audit log reports workspace users" },
+  { id: "reports", label: "Reports", group: "Platform", icon: FileBarChart2, hidden: true,
+    description: "Executive and technical summaries of deception activity." },
+  { id: "audit-logs", label: "Audit log", group: "Platform", icon: CheckCircle2, hidden: true,
+    description: "Tamper-evident record of every action, with hash-chain verification." },
 ];
 
 export const ROUTE_BY_ID = Object.fromEntries(ROUTES.map((r) => [r.id, r])) as Record<NavRoute, RouteDef>;
@@ -124,5 +114,6 @@ export const PAGES: Record<string, LazyExoticComponent<ComponentType<any>>> = {
   AuditLogsPage: named(() => import("./pages/OperationsPages"), "AuditLogsPage"),
   ReportsAndSettingsPage: named(() => import("./pages/OperationsPages"), "ReportsAndSettingsPage"),
   CodeDeceptionPage: named(() => import("./pages/CodeDeceptionPage"), "CodeDeceptionPage"),
+  AdaptiveDeceptionPage: named(() => import("./pages/AdaptiveDeceptionPage"), "AdaptiveDeceptionPage"),
   PlannedModulePage: named(() => import("./pages/OperationsPages"), "PlannedModulePage"),
 };

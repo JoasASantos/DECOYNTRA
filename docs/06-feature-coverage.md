@@ -9,7 +9,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 01 | Command Center | Partial | Live KPIs, severity chart, "who is attacking", heat ribbon, live feed, sensors | Custom dashboards, period/env filters, executive view |
 | 02 | Asset Intelligence & Discovery | Missing | TWIN node store (backend) | Inventory, CMDB/cloud/ASM import, dedup, asset page |
 | 03 | Deception Fabric | Built | Isolated runtime, versioned templates, lifecycle, rollback, health | Coverage map, multi-sensor placement |
-| 04 | Adaptive Deception Engine | Partial | Counter-agent adaptation (tarpit/maze/canary), rotate suggestions | Closed loop: plan → approve → deploy → measure uplift |
+| 04 | Adaptive Deception Engine | Partial | Closed loop v1: explainable recommendations from detections + behaviour + lure config, one-click apply with diff, audit-backed history, lure effectiveness | Measured uplift per adaptation, placement-level changes |
 | 05 | Template Studio | Missing | 6 built-in templates in the SDK | Manifests, custom templates, validation, private marketplace |
 | 06 | Campaign Manager | Partial | Campaigns, effectiveness score, lure grouping | Wizard, scope/period, end-of-campaign report |
 | 07 | Web Deception | Built | Synthetic portal, sessions, redaction | Navigation-sequence replay |
@@ -20,8 +20,8 @@ exists, UI still a placeholder. **Missing** = not started.
 | 12 | Data & Document Deception | Partial | Docs-repo lure, code decoys (.env/config/runbook) | Synthetic document generator, file-share placement |
 | 13 | Cloud Deception | Partial | IMDS lure | AWS/Azure/GCP connectors, synthetic cloud resources, budgets |
 | 14 | AI & MCP Deception | Partial | MCP tool lure, agent fingerprints, counter-agent maze | Agentic session explorer, tool-call sequences, LLM API lure |
-| 15 | Behavioral Detection Engine | Partial | Deterministic rules, session stats, signature + canary rules | Sequence/anomaly models, rule tuning, FP feedback |
-| 16 | Autonomous Adversary Fingerprinting | Partial | ~1,000 signatures, T1/T2/T3 attribution | Behavioural classifier (timing, cadence) with "unknown" class |
+| 15 | Behavioral Detection Engine | Partial | Rules + behaviour-aware severity (tool ID alone is no longer critical), SENTINEL-BEHAV-001 | Sequence/anomaly models, rule tuning UI |
+| 16 | Autonomous Adversary Fingerprinting | Built (v0.1) | Signatures + behavioural classifier (LLM agent / scanner / scripted / human / inconclusive) with evidence, analyst feedback and agreement tracking | Calibration on benchmark data, learned model |
 | 17 | Adversary Session Intelligence | Built | Session timeline, risk, export | Notes, link to cases |
 | 18 | Campaign Correlation | Partial | Canary replay links sessions | Similarity clustering, merge/split, hypotheses |
 | 19 | Moving Target Defense | Backend only | MORPH API | UI, rotation scheduling |

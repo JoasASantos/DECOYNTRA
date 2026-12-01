@@ -298,7 +298,7 @@ export function CommandCenterPage({ liveEvents, onNavigate }: { liveEvents: Tele
               title="Adversarial friction"
               description="How much effort the fabric costs an attacker. Experimental."
               actions={
-                <Button size="sm" variant="ghost" onClick={() => onNavigate("friction")}>
+                <Button size="sm" variant="ghost" onClick={() => onNavigate("validation")}>
                   Details
                 </Button>
               }

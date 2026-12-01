@@ -389,3 +389,26 @@ class CodeDeceptionPlacement(Base):
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class SessionProfile(Base):
+    """Latest behavioural classification of an adversary session (recomputed on every event of the session)."""
+
+    __tablename__ = "session_profiles"
+    __table_args__ = (UniqueConstraint("tenant_id", "session_id", name="uq_profile_tenant_session"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    scores_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    features_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    evidence_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    sample_size: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    model_version: Mapped[str] = mapped_column(String(48), nullable=False)
+    # Analyst ground truth: feeds the adversarial behaviour dataset / learning engine.
+    analyst_label: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    analyst_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    analyst_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

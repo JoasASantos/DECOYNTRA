@@ -21,6 +21,7 @@ import {
   cn,
 } from "../components/ui/primitives";
 import { ConnectorsPanel } from "./ConnectorsPanel";
+import type { NavRoute } from "../routes";
 
 function downloadJson(filename: string, data: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -164,7 +165,7 @@ export function CampaignsPage() {
 }
 
 // --------------------------------------------------------------------------------------------- Friction
-export function FrictionPage() {
+export function FrictionPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
   const metricsQ = useQuery({ queryKey: ["command-center"], queryFn: () => apiFetch<CommandCenterMetrics>("/metrics/command-center") });
   const afi = metricsQ.data?.afi;
 
@@ -185,7 +186,12 @@ export function FrictionPage() {
               </div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-6 text-[13px]">
+          <div className="grid grid-cols-3 items-end gap-6 text-[13px]">
+            {onNavigate && (
+              <Button size="sm" variant="secondary" onClick={() => onNavigate("reports")} className="col-start-3 row-start-2">
+                Open report
+              </Button>
+            )}
             <div>
               <div className="text-[var(--text-muted)]">Measured</div>
               <div className="tabular mt-0.5 text-[20px] font-semibold">{Math.round((afi?.measurement_confidence ?? 0) * 100)}%</div>
@@ -336,7 +342,15 @@ export function AuditLogsPage() {
 }
 
 // --------------------------------------------------------------------------------------------- Reports & settings
-export function ReportsAndSettingsPage({ mode, user }: { mode: "reports" | "settings"; user: AuthUser }) {
+export function ReportsAndSettingsPage({
+  mode,
+  user,
+  onNavigate,
+}: {
+  mode: "reports" | "settings";
+  user: AuthUser;
+  onNavigate?: (r: NavRoute) => void;
+}) {
   const metricsQ = useQuery({ queryKey: ["command-center"], queryFn: () => apiFetch<CommandCenterMetrics>("/metrics/command-center") });
   const metrics = metricsQ.data;
 
@@ -430,6 +444,24 @@ export function ReportsAndSettingsPage({ mode, user }: { mode: "reports" | "sett
     ["Connector secrets", "Encrypted at rest and never returned by the API"],
   ];
   return (
+    <div className="space-y-5">
+    {onNavigate && (
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([
+          ["audit-logs", "Audit log", "Every action, hash-chained and verifiable."],
+          ["reports", "Reports", "Executive summary to print or export."],
+        ] as const).map(([id, title, text]) => (
+          <button
+            key={id}
+            onClick={() => onNavigate(id)}
+            className="cursor-pointer rounded-[var(--radius-shell)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)]"
+          >
+            <div className="text-[14px] font-medium">{title}</div>
+            <div className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">{text}</div>
+          </button>
+        ))}
+      </div>
+    )}
     <Card className="p-5">
       <CardHeader title="Workspace" description="Identity and the security guarantees that apply to this tenant." />
       <dl className="divide-y divide-[var(--border-subtle)]">
@@ -441,6 +473,7 @@ export function ReportsAndSettingsPage({ mode, user }: { mode: "reports" | "sett
         ))}
       </dl>
     </Card>
+    </div>
   );
 }
 

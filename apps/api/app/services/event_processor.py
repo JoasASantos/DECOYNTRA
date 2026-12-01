@@ -17,6 +17,7 @@ from app.core.observability import INGESTED_EVENTS_TOTAL, SENTINEL_ALERTS_TOTAL
 from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord, SentinelAlert
 from app.db.session import set_tenant_rls_context
 from app.services.audit import record_audit_event
+from app.services.behavior_profiles import refresh_profile
 from app.services.canaries import register_issued, resolve_hits
 from app.services.connector_dispatch import dispatch_alert
 from app.ws.manager import ws_manager
@@ -100,15 +101,9 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
     if isinstance(counter, dict):
         register_issued(db, event.tenant_id, list(counter.get("canaries_issued") or [])[:20],
                         asset_id=event.asset_id, session_id=event.session_id, source_ip=source_ip)
-    finding = sentinel_engine.evaluate_event(
-        event,
-        session_event_count=session_count,
-        distinct_paths_in_session=len(distinct_paths),
-        agent_hits=[h.to_dict() for h in agent_hits],
-        agent_verdict=verdict.to_dict(),
-        canary_reuse=canary_reuse,
-    )
-
+    # Stored before evaluation so the behavioural profile includes this request.
+    if canary_reuse:
+        event.redacted_payload["canary_reused"] = True
     record = DeceptionEventRecord(
         tenant_id=event.tenant_id,
         event_id=event.event_id,
@@ -121,10 +116,10 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
         source_metadata_json=json.dumps(event.source_metadata),
         event_category=event.event_category.value,
         event_action=event.event_action,
-        severity=finding.severity.value if finding else event.severity.value,
-        detection_confidence=finding.confidence if finding else event.detection_confidence,
+        severity=event.severity.value,
+        detection_confidence=event.detection_confidence,
         mitre_tactics_json=json.dumps(event.mitre_tactics),
-        mitre_techniques_json=json.dumps(finding.mitre_mappings if finding else event.mitre_techniques),
+        mitre_techniques_json=json.dumps(event.mitre_techniques),
         policy_decision=event.policy_decision,
         redacted_payload_json=json.dumps(event.redacted_payload),
         signature_hits_json=json.dumps([h.to_dict() for h in agent_hits]),
@@ -133,6 +128,30 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
         ingested_at=datetime.now(timezone.utc),
     )
     db.add(record)
+    db.flush()
+    behavior = refresh_profile(db, event.tenant_id, event.session_id)
+    already_flagged = db.scalar(
+        select(func.count(SentinelAlert.id)).where(
+            SentinelAlert.tenant_id == event.tenant_id,
+            SentinelAlert.session_id == event.session_id,
+            SentinelAlert.rule_id == "SENTINEL-BEHAV-001",
+        )
+    ) or 0
+
+    finding = sentinel_engine.evaluate_event(
+        event,
+        session_event_count=session_count,
+        distinct_paths_in_session=len(distinct_paths),
+        agent_hits=[h.to_dict() for h in agent_hits],
+        agent_verdict=verdict.to_dict(),
+        canary_reuse=canary_reuse,
+        behavior=behavior,
+        behavior_already_flagged=bool(already_flagged),
+    )
+    if finding is not None:
+        record.severity = finding.severity.value
+        record.detection_confidence = finding.confidence
+        record.mitre_techniques_json = json.dumps(finding.mitre_mappings)
 
     asset.last_interaction_at = datetime.now(timezone.utc)
     asset.health_status = "healthy"
@@ -175,6 +194,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             "mitre_mappings": finding.mitre_mappings,
             "agent_framework": alert.agent_framework,
             "canary_reuse": canary_reuse or None,
+            "behavior": {"label": behavior["label"], "label_text": behavior["label_text"], "confidence": behavior["confidence"]} if behavior else None,
             "agent_attribution": verdict.to_dict() if agent_hits else None,
             "created_at": alert.created_at.isoformat(),
         }

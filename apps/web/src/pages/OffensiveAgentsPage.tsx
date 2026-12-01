@@ -81,6 +81,13 @@ export function OffensiveAgentsPage() {
     queryFn: () => apiFetch<CounterAgentSummary>("/intel/counter-agent/summary"),
     refetchInterval: 30_000,
   });
+  const { data: behavior } = useQuery({
+    queryKey: ["behavior-summary"],
+    queryFn: () => apiFetch<{ sessions: number; by_label: Record<string, number>; reviewed: number; agreement: number | null }>(
+      "/sentinel/behavior/summary"
+    ),
+    refetchInterval: 30_000,
+  });
   const { data: summary } = useQuery({
     queryKey: ["intel-attribution-summary"],
     queryFn: () => apiFetch<AttributionSummary>("/intel/agent-attribution/summary"),
@@ -195,6 +202,41 @@ export function OffensiveAgentsPage() {
               <div className={`tabular mt-0.5 text-[20px] font-semibold ${m.heat ? "heat-text" : ""}`}>{m.value}</div>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <CardHeader
+          title="Behaviour of sessions"
+          description="Classified from pacing, structure and adaptation, independently of signatures. Unknown stays unknown."
+          className="mb-3"
+        />
+        <div className="flex h-3 overflow-hidden rounded-full bg-[var(--bg-elevated)]" aria-hidden>
+          {(["llm_agent_likely", "automated_scanner", "scripted_automation", "human_likely", "inconclusive"] as const).map((k) => {
+            const n = behavior?.by_label[k] ?? 0;
+            const color = { llm_agent_likely: "var(--heat-3)", automated_scanner: "var(--heat-1)", scripted_automation: "var(--accent-primary)",
+              human_likely: "var(--ok)", inconclusive: "var(--border-strong)" }[k];
+            return n ? <div key={k} style={{ width: `${(n / (behavior?.sessions || 1)) * 100}%`, background: color }} /> : null;
+          })}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
+          {([
+            ["llm_agent_likely", "LLM agent likely", "var(--heat-3)"],
+            ["automated_scanner", "Scanner", "var(--heat-1)"],
+            ["scripted_automation", "Scripted", "var(--accent-primary)"],
+            ["human_likely", "Human likely", "var(--ok)"],
+            ["inconclusive", "Inconclusive", "var(--border-strong)"],
+          ] as const).map(([k, label, color]) => (
+            <span key={k} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+              {label} <span className="tabular text-[var(--text-muted)]">{behavior?.by_label[k] ?? 0}</span>
+            </span>
+          ))}
+          <span className="ml-auto text-[var(--text-muted)]">
+            {behavior?.reviewed
+              ? `Analysts reviewed ${behavior.reviewed}, ${Math.round((behavior.agreement ?? 0) * 100)}% agreed with the model`
+              : "No analyst reviews yet"}
+          </span>
         </div>
       </Card>
 

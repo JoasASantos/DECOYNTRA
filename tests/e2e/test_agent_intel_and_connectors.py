@@ -127,7 +127,7 @@ def test_sensor_fingerprints_raw_request_and_alert_fans_out_to_siems(test_client
 
     alerts = client.get(f"{API}/sentinel/alerts", headers=h).json()
     assert alerts[0]["rule_id"] == "SENTINEL-AGENT-001"
-    assert alerts[0]["severity"] == "critical"
+    assert alerts[0]["severity"] == "high"  # tool identified, behaviour not yet corroborated (single request)
     assert alerts[0]["agent_attribution"]["best_tier"] == "T1"
 
     events = client.get(f"{API}/telemetry/events", headers=h).json()
@@ -139,12 +139,12 @@ def test_sensor_fingerprints_raw_request_and_alert_fans_out_to_siems(test_client
     assert len(bulk) == 1 and bulk[0].headers["authorization"] == "ApiKey ELASTIC-KEY-NEVER-RETURNED"
     doc = json.loads(bulk[0].content.decode().splitlines()[1])
     assert doc["decoyntra"]["agent_framework"] == "artex" and doc["user_agent"]["original"] == "artex-pentest/1.0"
-    assert len(recorder.to("splunk.example.com")) == 1  # critical >= critical
+    assert len(recorder.to("splunk.example.com")) == 0  # "high" is below this connector's critical threshold
     ingest = recorder.to("/dataCollectionRules/")
     assert len(ingest) == 1 and json.loads(ingest[0].content)[0]["AgentFramework"] == "artex"
 
     status = {c["name"]: c["last_status"] for c in client.get(f"{API}/connectors", headers=h).json()}
-    assert status == {"Elastic prod": "ok", "Splunk": "ok", "MS Sentinel": "ok"}
+    assert status == {"Elastic prod": "ok", "Splunk": "never", "MS Sentinel": "ok"}
 
     summary = client.get(f"{API}/intel/agent-attribution/summary", headers=h).json()
     assert summary["frameworks"][0]["framework"] == "artex"

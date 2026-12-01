@@ -77,13 +77,15 @@ def _event(path="/", category=EventCategory.RECONNAISSANCE):
                           redacted_payload={"method": "GET", "path": path})
 
 
-def test_sentinel_agent_rule_t1_escalates_to_critical():
+def test_sentinel_agent_rule_t1_is_high_until_behaviour_corroborates():
     hits = default_catalog().match(RequestContext(uri="/", headers={"User-Agent": "artex-pentest/1.0"}))
-    finding = SentinelEngine().evaluate_event(
-        _event(), agent_hits=[h.to_dict() for h in hits], agent_verdict=attribute(hits).to_dict())
-    assert finding.rule_id == "SENTINEL-AGENT-001"
-    assert finding.severity == Severity.CRITICAL
-    assert "artex" in finding.title
+    args = dict(agent_hits=[h.to_dict() for h in hits], agent_verdict=attribute(hits).to_dict())
+    alone = SentinelEngine().evaluate_event(_event(), **args)
+    assert alone.rule_id == "SENTINEL-AGENT-001" and "artex" in alone.title
+    assert alone.severity == Severity.HIGH and alone.risk_score == 82
+    agentic = {"label": "llm_agent_likely", "label_text": "LLM agent likely", "confidence": 0.8, "sample_size": 6, "evidence": []}
+    corroborated = SentinelEngine().evaluate_event(_event(), behavior=agentic, **args)
+    assert corroborated.severity == Severity.CRITICAL and corroborated.risk_score == 96
 
 
 def test_sentinel_keeps_honeytoken_rule_and_enriches_with_lower_tier_hits():

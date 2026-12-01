@@ -212,7 +212,7 @@ def test_notification_and_enforcement_connectors(test_client, monkeypatch):
     mk("teams", {}, {"webhook_url": "https://example.webhook.office.com/webhookb2/abc"})
     mk("pagerduty", {}, {"routing_key": "a" * 32})
     mk("jira", {"base_url": "https://acme.atlassian.net", "email": "soc@acme.io", "project_key": "SEC"}, {"api_token": "j"},
-       min_severity="critical")
+       min_severity="high")
     mk("webhook", {}, {"url": "https://hooks.acme.io/decoyntra", "signing_secret": "s3cret"})
     falcon = mk("crowdstrike_falcon", {"client_id": "cid", "action": "detect"}, {"client_secret": "cs"}, forward_alerts=False)
     cf = mk("cloudflare", {"account_id": "a" * 32, "list_id": "b" * 32}, {"api_token": "cf"}, forward_alerts=False)
@@ -231,7 +231,7 @@ def test_notification_and_enforcement_connectors(test_client, monkeypatch):
     assert "artex" in json.loads(slack.content)["text"]
     assert json.loads(rec.to("webhook.office.com")[0].content)["attachments"][0]["content"]["type"] == "AdaptiveCard"
     pd = json.loads(rec.to("events.pagerduty.com")[0].content)
-    assert pd["payload"]["severity"] == "critical" and pd["dedup_key"].startswith("decoyntra-")
+    assert pd["payload"]["severity"] == "error" and pd["dedup_key"].startswith("decoyntra-")  # high -> error
     jira = json.loads(rec.to("/rest/api/3/issue")[0].content)
     assert jira["fields"]["project"]["key"] == "SEC" and "offensive-ai-agent" in jira["fields"]["labels"]
     wh = rec.to("hooks.acme.io")[0]
@@ -254,3 +254,49 @@ def test_websocket_accepts_subprotocol_token(test_client):
                                                      "password": "WsLab!2026xyz", "full_name": "SOC"}).json()
     with client.websocket_connect("/ws/telemetry", subprotocols=["decoyntra.v1", f"bearer.{reg['access_token']}"]) as ws:
         assert ws.receive_json()["type"] == "connected"
+
+
+def test_behaviour_profile_flags_unfingerprinted_agent_and_takes_feedback(test_client, monkeypatch):
+    """An agent with a generic UA that follows maze links at LLM pace is flagged by behaviour, not by signature."""
+    import time
+
+    client, _ = test_client
+    h, tid, asset = _bootstrap(client, "beh@lab.io")
+    monkeypatch.setattr(runtime_main, "TARPIT_SLEEP_SCALE", 0.0)
+    # T2 trigger so this lure engages on technique markers; the client itself carries no T1 literal.
+    asset["counter_agent"] = client.put(f"{API}/mirage/assets/{asset['id']}/counter-agent", headers=h,
+                                        json={"mode": "engage", "trigger_tier": "T2"}).json()["counter_agent"]
+    rt, _ = _wire_runtime(client, tid, asset)
+    hdr = {"User-Agent": "python-httpx/0.27", "X-Decoy-Session": "sess-quiet-agent",
+           "X-Session-Token": "abc123"}  # T2 technique marker (shared by several tools) → engaged
+
+    # Fake LLM think-time between steps by shifting sensor timestamps.
+    real_event = runtime_main.DeceptionEvent
+    clock = {"t": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)}
+
+    def stamped(**kw):
+        clock["t"] += __import__("datetime").timedelta(seconds=6.5)
+        return real_event(timestamp=clock["t"], **kw)
+
+    monkeypatch.setattr(runtime_main, "DeceptionEvent", stamped)
+    page = rt.get("/decoy/ledger/internal", headers=hdr).json()
+    for link in page["_links"][:4]:
+        nxt = rt.get(link["href"], headers=hdr).json()
+        page = nxt if nxt.get("_links") else page
+    time.sleep(0)
+
+    sessions = {s["session_id"]: s for s in client.get(f"{API}/sentinel/sessions", headers=h).json()}
+    prof = sessions["sess-quiet-agent"]["behavior"]
+    assert prof["label"] == "llm_agent_likely", prof
+    assert any(e["feature"] == "followed_link_count" for e in prof["evidence"])
+
+    alerts = [a for a in client.get(f"{API}/sentinel/alerts", headers=h).json() if a["session_id"] == "sess-quiet-agent"]
+    assert any(a["behavior"] and a["behavior"]["label"] == "llm_agent_likely" for a in alerts)
+    assert all(a["recommended_adaptations"] for a in alerts)
+
+    fb = client.post(f"{API}/sentinel/sessions/sess-quiet-agent/profile/feedback", headers=h,
+                     json={"label": "llm_agent_likely", "note": "confirmed in lab"}).json()
+    assert fb["analyst_label"] == "llm_agent_likely" and fb["label"] == "llm_agent_likely"
+    summary = client.get(f"{API}/sentinel/behavior/summary", headers=h).json()
+    assert summary["reviewed"] == 1 and summary["agreement"] == 1.0
+    runtime_registry.custom_emitter = None

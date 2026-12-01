@@ -78,3 +78,12 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Notify/ticket: `webhook` (HMAC-SHA256 over `timestamp.body`, headers `X-Decoyntra-Timestamp`/`X-Decoyntra-Signature`), `slack` (hooks.slack.com only), `teams` (Adaptive Card), `pagerduty` (Events v2), `jira` (REST v3, ADF).
 - Enforcement: `cloudflare` (account IP list items), `crowdstrike_falcon` (custom IOCs, 30-day expiry, action detect|prevent|no_action). `POST /connectors/{id}/push-indicators` with `scope: "observed_attackers"` sends only addresses whose sessions reached `min_risk` (default 75).
 - WebSocket auth: `Sec-WebSocket-Protocol: decoyntra.v1, bearer.<jwt>` (query `?token=` still accepted and masked in access logs).
+
+
+### Behavioural fingerprinting and adaptation
+
+- Table `session_profiles` (RLS, migration 0006): per-session `label` (llm_agent_likely | automated_scanner | scripted_automation | human_likely | inconclusive), `confidence`, `scores`, `features`, `evidence`, `model_version`, plus `analyst_label`/`analyst_note` (never overwrites the model output).
+- Recomputed on every event of the session. Features: pacing (gap median/CV, think-time and sub-second ratios), structure (path breadth, depth, methods), client (browser headers, tool UA, UA changes) and adaptation (`followed_link` from the sensor, maze pages, canary reuse). Fewer than 3 requests or weak evidence → `inconclusive`.
+- Severity: a T1 tool fingerprint alone is `high` (risk 82); it becomes `critical` only when behaviour (LLM agent / scanner, ≥ 60%) or context (honeytoken/metadata lure) corroborates. `SENTINEL-BEHAV-001` flags agent-like sessions without a T1/T2 fingerprint (once per session).
+- `GET /sentinel/sessions` and `GET /sentinel/alerts` include `behavior`; alerts include `recommended_adaptations` (id, title, rationale, expected_effect, priority, optional `action` such as `set_counter_agent`).
+- `GET /sentinel/sessions/{id}/profile`, `POST /sentinel/sessions/{id}/profile/feedback`, `GET /sentinel/behavior/summary`, `POST /sentinel/behavior/recompute` (admin).

@@ -127,9 +127,46 @@ export interface SentinelAlert {
   explanation: string;
   agent_framework?: string | null;
   agent_attribution?: AgentAttribution | null;
+  behavior?: BehaviorProfile | null;
+  recommended_adaptations?: Adaptation[];
   status: string;
   analyst_notes: string;
   created_at: string;
+}
+
+// ---------------------------------------------------------------- Behaviour and adaptation
+export type BehaviorLabel = "llm_agent_likely" | "automated_scanner" | "scripted_automation" | "human_likely" | "inconclusive";
+
+export interface BehaviorEvidence {
+  feature: string;
+  value: string;
+  supports: BehaviorLabel;
+  weight: number;
+  note: string;
+}
+
+export interface BehaviorProfile {
+  session_id: string;
+  label: BehaviorLabel;
+  label_text: string;
+  confidence: number;
+  scores: Partial<Record<BehaviorLabel, number>>;
+  features: Record<string, number>;
+  evidence: BehaviorEvidence[];
+  sample_size: number;
+  model_version: string;
+  analyst_label: BehaviorLabel | null;
+  analyst_note: string;
+  updated_at: string | null;
+}
+
+export interface Adaptation {
+  id: string;
+  title: string;
+  rationale: string;
+  expected_effect: string;
+  priority: "high" | "medium" | "low";
+  action: null | { type: "set_counter_agent"; asset_id: string; config: Record<string, unknown> } | { type: "open_integrations" };
 }
 
 // ---------------------------------------------------------------- Offensive AI agent intelligence
