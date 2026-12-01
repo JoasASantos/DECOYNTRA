@@ -478,3 +478,26 @@ class AutopilotDecision(Base):
     reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
     adaptation_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+class InventoryAsset(Base):
+    """A real asset the deception fabric should protect. Light inventory for placement, not a CMDB."""
+
+    __tablename__ = "inventory_assets"
+    __table_args__ = (UniqueConstraint("tenant_id", "key", name="uq_inventory_tenant_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    key: Mapped[str] = mapped_column(String(200), nullable=False)  # normalised dedup key (hostname, repo, name)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    environment: Mapped[str] = mapped_column(String(16), default="production", nullable=False)
+    zone: Mapped[str] = mapped_column(String(64), default="default", nullable=False)
+    criticality: Mapped[str] = mapped_column(String(16), default="medium", nullable=False)
+    internet_facing: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    owner: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    links_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)  # keys of assets this one reaches
+    tags_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    sources_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)  # [{source, ref, seen_at}]
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

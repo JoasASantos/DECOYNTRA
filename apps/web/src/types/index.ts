@@ -419,3 +419,55 @@ export interface AutopilotState {
   stats: { last_24h: Partial<Record<AutopilotDecisionKind, number>>; applied_24h: number };
   decisions: AutopilotDecision[];
 }
+
+export type InventoryKind = "web_app" | "api" | "identity" | "database" | "secrets_store" | "cloud_account" | "ai_service" | "docs" | "repository";
+
+export interface InventoryAsset {
+  id: string;
+  key: string;
+  name: string;
+  kind: InventoryKind;
+  environment: "production" | "staging" | "development";
+  zone: string;
+  criticality: "low" | "medium" | "high" | "critical";
+  internet_facing: boolean;
+  owner: string;
+  links: string[];
+  tags: string[];
+  sources: Array<{ source: string; ref: string; seen_at: string }>;
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface PlacementAsset extends Pick<InventoryAsset, "id" | "name" | "kind" | "zone" | "environment" | "criticality" | "internet_facing" | "sources"> {
+  risk: number;
+  coverage: number;
+  status: "covered" | "partial" | "exposed";
+  covered_by: string[];
+  reasons: string[];
+  downstream: string[];
+}
+
+export interface Placement {
+  rank: number;
+  asset_id: string;
+  asset_name: string;
+  asset_kind: InventoryKind;
+  zone: string;
+  action: "deploy_lure" | "code_decoy";
+  template_id: string | null;
+  template_name: string | null;
+  gain: number;
+  gain_pct: number;
+  reasons: string[];
+  covers: string[];
+}
+
+export interface PlacementPlan {
+  version: string;
+  coverage: { before_pct: number; after_pct: number; total_risk: number; assets: number; exposed: number; partial: number; covered: number };
+  assets: PlacementAsset[];
+  placements: Placement[];
+  method: string;
+  agent_sessions_7d: number;
+}

@@ -64,7 +64,7 @@ function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: Au
     case "command-center":
       return <P.CommandCenterPage liveEvents={liveEvents} onNavigate={navigate} />;
     case "deception-fabric":
-      return <P.DeceptionFabricPage />;
+      return <P.DeceptionFabricPage onNavigate={navigate} />;
     case "campaigns":
       return <P.CampaignsPage />;
     case "code-deception":

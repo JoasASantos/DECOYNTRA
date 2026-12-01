@@ -103,6 +103,12 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Tables (RLS, migration 0009): `autopilot_policies` (one per tenant), `autopilot_decisions` (applied | would_apply | skipped | kept | auto_reverted, with reason, alert and adaptation).
 - `GET /autopilot` (policy, eligible changes, 24 h stats, recent decisions; also settles finished measurements), `PUT /autopilot/policy` (administrators only, audited `autopilot.policy.updated`). Decisions are pushed on the WebSocket as `{"type": "autopilot"}`.
 
+### Inventory and intelligent placement (`/api/v1/inventory`, `/api/v1/placement`)
+
+- Table `inventory_assets` (RLS, migration 0010), unique per tenant by normalised `key`: name, `kind` (web_app, api, identity, database, secrets_store, cloud_account, ai_service, docs, repository), environment, zone, criticality, internet_facing, owner, `links` (keys this asset reaches), tags, `sources` (where it was seen). A light inventory for placement, not a CMDB.
+- `GET /inventory`, `POST /inventory`, `PUT/DELETE /inventory/{id}`, `POST /inventory/import` `{format: csv|json, content}` (≤ 2000 rows, per-row errors, dedup by key), `POST /inventory/sync` (digital twin nodes and edges, exposure targets, repositories with code decoys; never overwrites fields an operator set). Writes need operator or administrator and are audited.
+- `GET /placement?budget=1..25` (`modules/placement`, `placement-0.1`): risk per asset from criticality, internet exposure, environment, open exposures/KEV and agent activity; coverage is direct (lure tagged `covers:<asset id>`, matching lure type in the same zone, or a code decoy in the repository) or intercept at 50% (lure in the same zone or upstream through `links`). Recommendations are a greedy maximum-coverage selection, each with lure type, expected gain and reasons. A recommended lure is created through `POST /mirage/assets` with `deployment_location` = zone and tag `covers:<asset id>`.
+
 ### Autonomous Adversary Benchmark (`/api/v1/validation/benchmarks`)
 
 - Harness `modules/proof/benchmark.py` (`aab-0.1`): scripted adversaries with known ground truth (known agent with hand-off, unknown agent, wordlist scanner, credential stuffer, human with a browser) run against one lure through the production engines (counter-agent, sentinel rules, behaviour classifier) in an in-memory sensor with a simulated clock. Configurations: `static` (observe), `adaptive` (engage on T1), `adaptive_behavior` (engage on T1 or agentic behaviour). Deterministic per seed; writes no telemetry or alerts.

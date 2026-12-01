@@ -1,3 +1,5 @@
+import { CoverageView } from "./CoverageView";
+import type { NavRoute } from "../routes";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crosshair, Layers, Lightbulb, Play, Plus, Radio, RotateCcw, Search, ShieldCheck, Trash2 } from "lucide-react";
@@ -276,7 +278,7 @@ function NewLureDrawer({
   );
 }
 
-export function DeceptionFabricPage() {
+function LuresView() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Lifecycle>("all");
@@ -528,6 +530,24 @@ export function DeceptionFabricPage() {
         campaigns={campaignsQ.data ?? []}
         initialTemplate={drawer.template}
       />
+    </div>
+  );
+}
+
+export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
+  const [tab, setTab] = useState<"lures" | "coverage">("lures");
+  return (
+    <div className="space-y-5">
+      <Segmented
+        label="Deception fabric"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "lures", label: "Lures" },
+          { value: "coverage", label: "Coverage" },
+        ]}
+      />
+      {tab === "lures" ? <LuresView /> : <CoverageView onNavigate={onNavigate} />}
     </div>
   );
 }

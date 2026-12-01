@@ -7,7 +7,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | # | Feature | Status | What exists | Main gaps |
 |---|---|---|---|---|
 | 01 | Command Center | Partial | Live KPIs, severity chart, "who is attacking", heat ribbon, live feed, sensors | Custom dashboards, period/env filters, executive view |
-| 02 | Asset Intelligence & Discovery | Missing | TWIN node store (backend) | Inventory, CMDB/cloud/ASM import, dedup, asset page |
+| 02 | Asset Intelligence & Discovery | Partial (v0.1) | Light inventory: CSV/JSON import, manual edits, sync from twin, exposures and code-decoy repositories, dedup by key, sources per asset | Cloud/CMDB/ASM connectors, scheduled discovery |
 | 03 | Deception Fabric | Built | Isolated runtime, versioned templates, lifecycle, rollback, health | Coverage map, multi-sensor placement |
 | 04 | Adaptive Deception Engine | Partial | Closed loop: explainable recommendations, apply with diff, per-adaptation before/after measurement with verdicts, one-click revert, lure effectiveness, autopilot under policy (dry run, guardrails, auto-revert when worse) | Placement-level changes |
 | 05 | Template Studio | Missing | 6 built-in templates in the SDK | Manifests, custom templates, validation, private marketplace |
@@ -35,7 +35,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 27 | Incident & Case Management | Missing | Alert triage status/notes | Cases, timelines, tasks, reports |
 | 28 | Threat Intelligence Hub | Partial | Agent intel, MISP, TAXII client/server, HUNT store | Unified indicator explorer, external-vs-internal matching |
 | 29 | Attack Path Graph | Built | Lane graph from real telemetry, kill chain, focus, inspector | Identity/permission edges from the twin |
-| 30 | Intelligent Deception Placement | Missing | Lure suggestions | Coverage-gap optimisation over the graph |
+| 30 | Intelligent Deception Placement | Built (v0.1) | Risk-weighted coverage with attack-path interception, greedy placement under a lure budget with reasons, one-click deploy, Deception fabric → Coverage | Learned weights from engagement data, autopilot placement |
 | 31 | Defensive Multi-Agent Orchestration | Built | CORTEX agents, tool scoping, budgets, run log | Enable/disable per agent, failure drill-down |
 | 32 | Security Decision Engine | Partial | Approvals with preconditions, rollback, policy reasons | Cross-module prioritisation, alternatives, feedback loop |
 | 33 | Adversarial Learning Engine | Missing | Telemetry + counter-agent data being collected | Versioned dataset export, model registry, evaluation |
