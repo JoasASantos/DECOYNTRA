@@ -28,5 +28,14 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 180
     allow_private_lab_webhooks: bool = False
 
+    # SIEM / TI connectors
+    # Fernet key (urlsafe base64, 32 bytes) for connector secrets at rest. Required outside development/test.
+    integration_secret_key: str | None = None
+    # On-prem SIEMs usually live on private ranges; enable explicitly to allow RFC1918 connector targets.
+    allow_private_integration_targets: bool = False
+    integration_verify_tls: bool = True
+    # "background" fans alerts out without blocking ingestion; "inline" awaits delivery (tests / debugging).
+    connector_dispatch_mode: str = "background"
+
 
 settings = Settings()

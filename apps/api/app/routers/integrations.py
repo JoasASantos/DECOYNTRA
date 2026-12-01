@@ -32,7 +32,12 @@ def list_integrations(principal: Principal = Depends(get_current_principal)):
         {"id": "elastic-ecs", "name": "Elastic Security ECS Exporter", "status": "active", "protocol": "ECS 8.11 JSON"},
         {"id": "suricata-eve", "name": "Suricata EVE JSON Ingestor", "status": "active", "protocol": "EVE JSON"},
         {"id": "stix-taxii", "name": "STIX 2.1 Bundle Export (HUNT)", "status": "active", "protocol": "STIX 2.1 JSON"},
-        {"id": "cloud-siem-connectors", "name": "Splunk / MS Sentinel / OpenCTI Live Sync", "status": "planned", "protocol": "REST"},
+        {"id": "taxii-server", "name": "TAXII 2.1 Server (/taxii2/)", "status": "active", "protocol": "TAXII 2.1"},
+        {"id": "elastic", "name": "Elastic Security Live (_bulk ECS)", "status": "active", "protocol": "HTTPS / ApiKey"},
+        {"id": "splunk-hec", "name": "Splunk HTTP Event Collector", "status": "active", "protocol": "HTTPS / HEC"},
+        {"id": "microsoft-sentinel", "name": "Microsoft Sentinel (Logs Ingestion API)", "status": "active", "protocol": "DCE / DCR"},
+        {"id": "misp", "name": "MISP Push / Pull", "status": "active", "protocol": "MISP REST"},
+        {"id": "taxii-client", "name": "Remote TAXII 2.1 Collection Push / Pull", "status": "active", "protocol": "TAXII 2.1"},
     ]
 
 

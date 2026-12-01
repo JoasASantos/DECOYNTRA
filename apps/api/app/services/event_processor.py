@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlencode
 
+from agent_signatures import RequestContext, SignatureHit, attribute, default_catalog
 from event_schema import DeceptionEvent
 from sentinel import SentinelEngine
 from sqlalchemy import func, select
@@ -15,11 +17,42 @@ from app.core.observability import INGESTED_EVENTS_TOTAL, SENTINEL_ALERTS_TOTAL
 from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord, SentinelAlert
 from app.db.session import set_tenant_rls_context
 from app.services.audit import record_audit_event
+from app.services.connector_dispatch import dispatch_alert
 from app.ws.manager import ws_manager
 from mirage import MirageService
 
 sentinel_engine = SentinelEngine()
 mirage_service = MirageService()
+
+
+def resolve_agent_signatures(event: DeceptionEvent) -> list[SignatureHit]:
+    """Merge sensor-reported signature IDs (raw-request matching) with a control-plane re-match on redacted data.
+
+    Sensor claims are never trusted for metadata: IDs are resolved against our own catalog and unknown IDs dropped.
+    The re-match is defense in depth for sensors running an older catalog.
+    """
+    catalog = default_catalog()
+    query = event.redacted_payload.get("query") or {}
+    qs = urlencode({str(k): str(v) for k, v in query.items()}) if isinstance(query, dict) else ""
+    path = str(event.redacted_payload.get("path", "/"))
+    headers = event.source_metadata.get("headers") or {}
+    if not isinstance(headers, dict):
+        headers = {}
+    headers = {str(k): str(v) for k, v in headers.items()}
+    ua = event.source_metadata.get("user_agent")
+    if ua and "user-agent" not in {k.lower() for k in headers}:
+        headers["user-agent"] = str(ua)
+    ctx = RequestContext(
+        method=str(event.redacted_payload.get("method", "GET")),
+        uri=path + (f"?{qs}" if qs else ""),
+        headers=headers,
+        source_ip=str(event.source_metadata.get("source_ip", "")),
+    )
+    merged: dict[str, SignatureHit] = {h.signature_id: h for h in catalog.hits_for_ids(event.signature_hits)}
+    for hit in catalog.match(ctx, max_hits=50):
+        merged[hit.signature_id] = hit  # prefer control-plane evidence when both matched
+    hits = sorted(merged.values(), key=lambda h: ({"T1": 0, "T2": 1}.get(h.tier, 2), -h.confidence))
+    return hits[:50]
 
 
 async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dict[str, Any]:
@@ -57,10 +90,14 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
     }
     distinct_paths.add(str(event.redacted_payload.get("path", "/")))
 
+    agent_hits = resolve_agent_signatures(event)
+    verdict = attribute(agent_hits)
     finding = sentinel_engine.evaluate_event(
         event,
         session_event_count=session_count,
         distinct_paths_in_session=len(distinct_paths),
+        agent_hits=[h.to_dict() for h in agent_hits],
+        agent_verdict=verdict.to_dict(),
     )
 
     record = DeceptionEventRecord(
@@ -81,6 +118,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
         mitre_techniques_json=json.dumps(finding.mitre_mappings if finding else event.mitre_techniques),
         policy_decision=event.policy_decision,
         redacted_payload_json=json.dumps(event.redacted_payload),
+        signature_hits_json=json.dumps([h.to_dict() for h in agent_hits]),
         schema_version=event.schema_version,
         occurred_at=event.timestamp,
         ingested_at=datetime.now(timezone.utc),
@@ -105,6 +143,8 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             inferred_objectives_json=json.dumps(finding.inferred_objectives),
             mitre_mappings_json=json.dumps(finding.mitre_mappings),
             explanation=finding.explanation,
+            agent_framework=verdict.attributed_framework if finding.rule_id.startswith("SENTINEL-AGENT") else None,
+            agent_attribution_json=json.dumps(verdict.to_dict()) if agent_hits else "{}",
             status="open",
         )
         db.add(alert)
@@ -124,6 +164,8 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             "session_id": alert.session_id,
             "asset_id": alert.asset_id,
             "mitre_mappings": finding.mitre_mappings,
+            "agent_framework": alert.agent_framework,
+            "agent_attribution": verdict.to_dict() if agent_hits else None,
             "created_at": alert.created_at.isoformat(),
         }
 
@@ -190,14 +232,27 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             "source_ip": record.source_ip,
             "mitre_techniques": json.loads(record.mitre_techniques_json),
             "redacted_payload": json.loads(record.redacted_payload_json),
+            "agent_signature_hits": [h.signature_id for h in agent_hits],
             "occurred_at": record.occurred_at.isoformat(),
         },
         "alert": alert_payload,
     }
     await ws_manager.broadcast_to_tenant(event.tenant_id, ws_message)
 
+    connector_dispatch: list[dict[str, Any]] = []
+    if alert_payload is not None:
+        connector_dispatch = await dispatch_alert(db, event.tenant_id, {
+            **alert_payload,
+            "tenant_id": event.tenant_id,
+            "explanation": finding.explanation if finding else "",
+            "source_ip": record.source_ip,
+            "user_agent": str(event.source_metadata.get("user_agent", ""))[:512] or None,
+        })
+
     return {
         "status": "processed",
         "event_id": record.event_id,
         "alert_id": alert_payload["id"] if alert_payload else None,
+        "agent_framework": alert_payload.get("agent_framework") if alert_payload else None,
+        "connector_dispatch": connector_dispatch,
     }

@@ -53,5 +53,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retried 
     const body = await resp.json().catch(() => ({ detail: `Request failed (${resp.status})` }));
     throw new Error(body.detail || `HTTP ${resp.status}`);
   }
+  if (resp.status === 204) {
+    return undefined as T;
+  }
   return resp.json() as Promise<T>;
 }

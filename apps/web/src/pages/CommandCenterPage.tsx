@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, AlertTriangle, CheckCircle2, Layers, ShieldAlert, Target } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Crosshair, Layers, ShieldAlert, Target } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiFetch } from "../lib/api";
 import type { CommandCenterMetrics, ModuleStatusItem, SentinelAlert, TelemetryEvent } from "../types";
@@ -219,6 +219,11 @@ export function CommandCenterPage({
                         {ev.severity}
                       </Badge>
                       <span className="font-mono font-medium truncate">{ev.event_action}</span>
+                      {(ev.agent_signature_hits?.length ?? 0) > 0 && (
+                        <Badge variant="critical" className="shrink-0">
+                          <Crosshair className="h-3 w-3" /> agent fingerprint
+                        </Badge>
+                      )}
                     </div>
                     <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                       Session <span className="font-mono">{ev.session_id}</span> · Source {ev.source_ip}

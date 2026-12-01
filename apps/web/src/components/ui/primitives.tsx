@@ -1,10 +1,16 @@
 import React from "react";
-import { clsx } from "clsx";
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+/** clsx + tailwind-merge: a caller's className reliably overrides primitive defaults (e.g. w-60 over w-full). */
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <div
-      className={clsx(
+      className={cn(
         "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xs transition-colors",
         className
       )}
@@ -33,7 +39,7 @@ export function Badge({
   };
   return (
     <span
-      className={clsx(
+      className={cn(
         "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium tracking-wide",
         styles[variant],
         className
@@ -67,7 +73,7 @@ export function Button({
   };
   return (
     <button
-      className={clsx(
+      className={cn(
         "inline-flex items-center justify-center gap-2 rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed",
         variants[variant],
         sizes[size],
@@ -82,7 +88,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={clsx(
+      className={cn(
         "h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none",
         props.className
       )}
@@ -94,7 +100,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className={clsx(
+      className={cn(
         "h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none",
         props.className
       )}

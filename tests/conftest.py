@@ -16,6 +16,7 @@ for rel in (
     "packages/policy-engine",
     "packages/deception-sdk",
     "packages/integration-sdk",
+    "packages/agent-signatures",
     "modules",
 ):
     p = str(ROOT / rel)

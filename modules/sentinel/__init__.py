@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from event_schema import DeceptionEvent, EventCategory, Severity
@@ -28,6 +28,84 @@ class SentinelEngine:
     """Deterministic rules + interpretable session statistics. Never claims guaranteed AI attribution."""
 
     def evaluate_event(
+        self,
+        event: DeceptionEvent,
+        session_event_count: int = 1,
+        distinct_paths_in_session: int = 1,
+        agent_hits: list[dict[str, Any]] | None = None,
+        agent_verdict: dict[str, Any] | None = None,
+    ) -> SentinelFinding | None:
+        base = self._evaluate_base(event, session_event_count, distinct_paths_in_session)
+        if not agent_hits or not agent_verdict:
+            return base
+        return self._apply_agent_fingerprint(base, agent_hits, agent_verdict)
+
+    @staticmethod
+    def _apply_agent_fingerprint(
+        base: SentinelFinding | None,
+        hits: list[dict[str, Any]],
+        verdict: dict[str, Any],
+    ) -> SentinelFinding | None:
+        """Offensive-AI-agent fingerprint rules (catalog: ThreatDefence + Raven-Gt research, see agent-signatures)."""
+        tier = verdict.get("best_tier")
+        framework = verdict.get("attributed_framework")
+        candidates = ", ".join(c["framework"] for c in verdict.get("candidate_frameworks", [])[:3])
+        facts = [
+            f"Signature {h['signature_id']} ({h['tier']}, {h['field']}): {h['description'][:140]}"
+            + (f" — evidence '{h['evidence'][:80]}'" if h.get("evidence") and h["evidence"] != "[REDACTED]" else "")
+            for h in hits[:8]
+        ]
+        base_facts = base.observed_facts if base else []
+        base_mitre = base.mitre_mappings if base else []
+        mitre = sorted(set(base_mitre) | set(verdict.get("mitre", [])))
+
+        if tier == "T1" and framework:
+            return SentinelFinding(
+                rule_id="SENTINEL-AGENT-001",
+                title=f"Offensive AI Agent Fingerprint: {framework}",
+                severity=Severity.CRITICAL,
+                risk_score=max(96, base.risk_score if base else 0),
+                confidence=max(0.95, float(verdict.get("confidence", 0.95))),
+                observed_facts=base_facts + facts,
+                inferred_objectives=[
+                    {
+                        "hypothesis": f"Autonomous offensive agent framework '{framework}' operating against the deception fabric",
+                        "confidence": "high",
+                        "note": "Framework-exclusive literal (T1) observed. Operator identity and intent remain unverified.",
+                    }
+                ] + (base.inferred_objectives if base else []),
+                mitre_mappings=mitre,
+                explanation=(
+                    f"Request carried {verdict.get('hit_count', len(hits))} known agent fingerprint(s); "
+                    f"T1 evidence attributes the tooling to '{framework}'. Candidates: {candidates}."
+                ),
+            )
+
+        if tier in {"T1", "T2"} and (base is None or base.risk_score < 84):
+            return SentinelFinding(
+                rule_id="SENTINEL-AGENT-002",
+                title="Offensive AI Agent Technique Marker",
+                severity=Severity.HIGH,
+                risk_score=84,
+                confidence=max(0.75, float(verdict.get("confidence", 0.75))),
+                observed_facts=base_facts + facts,
+                inferred_objectives=[
+                    {
+                        "hypothesis": "Automated/agentic attack tooling probing the deception asset",
+                        "confidence": "medium",
+                        "note": f"Markers shared by several agent frameworks ({candidates}); not framework-exclusive.",
+                    }
+                ],
+                mitre_mappings=mitre,
+                explanation="Request matched agent-tooling technique markers (T2) observed in offensive AI frameworks.",
+            )
+
+        if base is None:
+            return None
+        # T3 / reused-infrastructure hits: enrich the base finding, never escalate on their own.
+        return replace(base, observed_facts=base_facts + [f"Context: {f}" for f in facts], mitre_mappings=mitre)
+
+    def _evaluate_base(
         self,
         event: DeceptionEvent,
         session_event_count: int = 1,

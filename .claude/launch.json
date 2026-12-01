@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "/opt/DECOYNTRA/scripts/dev_api.sh",
+      "runtimeArgs": [],
+      "port": 8010
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "/opt/DECOYNTRA/scripts/dev_web.sh",
+      "runtimeArgs": [],
+      "port": 5173
+    }
+  ]
+}

@@ -123,6 +123,7 @@ class DeceptionEventRecord(Base):
     mitre_techniques_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     policy_decision: Mapped[str] = mapped_column(String(64), default="observe", nullable=False)
     redacted_payload_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    signature_hits_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     schema_version: Mapped[str] = mapped_column(String(16), default="1.0.0", nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -144,6 +145,8 @@ class SentinelAlert(Base):
     inferred_objectives_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     mitre_mappings_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    agent_framework: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    agent_attribution_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="open", nullable=False)
     analyst_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -292,3 +295,27 @@ class ResearchExperimentRecord(Base):
     false_positive_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class IntegrationConnector(Base):
+    """Per-tenant live SIEM / TI connector. Secrets are Fernet-encrypted; TAXII server keys are stored as SHA-256."""
+
+    __tablename__ = "integration_connectors"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_connector_tenant_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    connector_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    forward_alerts: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    min_severity: Mapped[str] = mapped_column(String(24), default="high", nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    secret_ciphertext: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    access_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    last_status: Mapped[str] = mapped_column(String(24), default="never", nullable=False)
+    last_error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    last_dispatch_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

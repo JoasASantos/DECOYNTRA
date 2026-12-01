@@ -4,6 +4,7 @@ import {
   Bot,
   CheckCircle2,
   Cpu,
+  Crosshair,
   FileBarChart2,
   FlaskConical,
   Gauge,
@@ -31,6 +32,7 @@ export type NavRoute =
   | "deception-fabric"
   | "campaigns"
   | "adversary-intelligence"
+  | "offensive-agents"
   | "mtd"
   | "digital-twin"
   | "exposures"
@@ -56,6 +58,7 @@ export const NAV_ITEMS: Array<{
   { id: "deception-fabric", label: "Deception Fabric", icon: Layers },
   { id: "campaigns", label: "Deception Campaigns", icon: Target },
   { id: "adversary-intelligence", label: "Adversary Intelligence", icon: ShieldAlert },
+  { id: "offensive-agents", label: "Offensive AI Agents", icon: Crosshair },
   { id: "mtd", label: "Moving Target Defense", icon: Waypoints },
   { id: "digital-twin", label: "Cyber Digital Twin", icon: Cpu },
   { id: "exposures", label: "Exposure Management", icon: Lock },

@@ -10,6 +10,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { CommandCenterPage } from "./pages/CommandCenterPage";
 import { DeceptionFabricPage } from "./pages/DeceptionFabricPage";
 import { DefensiveAgentsPage } from "./pages/DefensiveAgentsPage";
+import { OffensiveAgentsPage } from "./pages/OffensiveAgentsPage";
 import {
   AuditLogsPage,
   CampaignsPage,
@@ -55,6 +56,8 @@ function AuthenticatedShell({
         return <CampaignsPage />;
       case "adversary-intelligence":
         return <AdversaryIntelPage />;
+      case "offensive-agents":
+        return <OffensiveAgentsPage />;
       case "attack-graph":
         return <AttackGraphPage />;
       case "defensive-agents":

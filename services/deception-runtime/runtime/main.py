@@ -14,6 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from agent_signatures import RequestContext, attribute, default_catalog
 from deception_sdk import BUILTIN_TEMPLATES
 from event_schema import DeceptionEvent, EventCategory, Severity, redact_mapping
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -130,6 +131,27 @@ async def _emit_event(event: DeceptionEvent) -> None:
         pass
 
 
+def _match_agent_signatures(request: Request, raw_body: bytes) -> list[str]:
+    """Match offensive-AI-agent fingerprints on the RAW request, before any redaction.
+
+    Some fingerprints are the frameworks' own canary credentials or tokens, which redaction would erase.
+    Only signature IDs leave the sensor — never the raw values.
+    """
+    try:
+        query = request.url.query
+        ctx = RequestContext(
+            method=request.method.upper(),
+            uri=request.url.path + (f"?{query}" if query else ""),
+            headers=dict(request.headers),
+            body=raw_body[:16_384].decode("utf-8", errors="replace"),
+            source_ip=request.client.host if request.client else "",
+        )
+        return [hit.signature_id for hit in default_catalog().match(ctx, max_hits=50)]
+    except Exception:
+        # Detection must never break the decoy's synthetic response.
+        return []
+
+
 def _classify_interaction(subpath: str, method: str) -> tuple[EventCategory, Severity]:
     if "/latest/meta-data" in subpath or "/.env" in subpath:
         return EventCategory.HONEYTOKEN_TRIGGER, Severity.CRITICAL
@@ -158,6 +180,13 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     headers_redacted = redact_mapping(dict(request.headers))
     session_id = request.headers.get("x-decoy-session") or f"sess-{request.client.host if request.client else 'unknown'}"
     category, severity = _classify_interaction(subpath, method)
+    signature_hits = _match_agent_signatures(request, raw_body_bytes)
+    if signature_hits:
+        verdict = attribute(default_catalog().hits_for_ids(signature_hits))
+        if verdict.best_tier == "T1":
+            severity = Severity.CRITICAL
+        elif verdict.best_tier == "T2" and severity in {Severity.LOW, Severity.MEDIUM}:
+            severity = Severity.HIGH
 
     event = DeceptionEvent(
         tenant_id=matched.tenant_id,
@@ -181,6 +210,7 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
             "submitted_credential_fields": submitted_cred_fields,
             "body_length": len(raw_body_bytes),
         },
+        signature_hits=signature_hits,
         idempotency_key=f"{SENSOR_ID}-{uuid4()}",
     )
     await _emit_event(event)

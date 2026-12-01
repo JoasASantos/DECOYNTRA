@@ -4,6 +4,7 @@ import { CheckCircle2, Plus, ShieldCheck } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import type { AuthUser, CommandCenterMetrics, DeceptionCampaign } from "../types";
 import { Badge, Button, Card, Input } from "../components/ui/primitives";
+import { ConnectorsPanel } from "./ConnectorsPanel";
 
 export function CampaignsPage() {
   const queryClient = useQueryClient();
@@ -138,17 +139,23 @@ export function IntegrationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {connectors.map((c) => (
-          <Card key={c.id} className="p-4 flex items-center justify-between">
-            <div>
-              <div className="text-sm font-semibold">{c.name}</div>
-              <div className="text-xs text-[var(--text-muted)]">{c.protocol}</div>
-            </div>
-            <Badge variant={c.status === "active" ? "success" : "planned"}>{c.status}</Badge>
-          </Card>
-        ))}
-      </div>
+      <ConnectorsPanel />
+
+      <Card className="p-5">
+        <h2 className="mb-3 text-sm font-semibold">Supported protocols</h2>
+        <div className="flex flex-wrap gap-2">
+          {connectors.map((c) => (
+            <span
+              key={c.id}
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs"
+              title={c.protocol}
+            >
+              {c.name}
+              <Badge variant={c.status === "active" ? "success" : "planned"}>{c.status}</Badge>
+            </span>
+          ))}
+        </div>
+      </Card>
 
       <Card className="p-5 space-y-3">
         <h2 className="text-sm font-semibold">SSRF-Protected Webhook Validator</h2>

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, ShieldAlert } from "lucide-react";
+import { Crosshair, Download, ShieldAlert } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import type { SentinelAlert, TelemetryEvent } from "../types";
 import { Badge, Button, Card, Input, Select } from "../components/ui/primitives";
+import { TierBadge } from "./OffensiveAgentsPage";
 
 export function AdversaryIntelPage() {
   const queryClient = useQueryClient();
@@ -93,6 +94,14 @@ export function AdversaryIntelPage() {
                   <span className="font-mono text-[10px] text-[var(--text-muted)]">{al.rule_id}</span>
                 </div>
                 <div className="mt-1.5 font-semibold">{al.title}</div>
+                {al.rule_id.startsWith("SENTINEL-AGENT") && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <Badge variant={al.agent_framework ? "critical" : "warning"}>
+                      <Crosshair className="h-3 w-3" /> {al.agent_framework ?? "agent technique"}
+                    </Badge>
+                    {al.agent_attribution?.best_tier && <TierBadge tier={al.agent_attribution.best_tier} />}
+                  </div>
+                )}
                 <div className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
                   {al.session_id} · {Math.round(al.confidence * 100)}% conf
                 </div>
@@ -123,6 +132,41 @@ export function AdversaryIntelPage() {
                   <Download className="h-3.5 w-3.5" /> Export JSON
                 </Button>
               </div>
+
+              {selectedAlert.agent_attribution && (
+                <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Crosshair className="h-4 w-4 text-rose-500" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-500">Offensive AI agent attribution</h3>
+                    {selectedAlert.agent_attribution.best_tier && <TierBadge tier={selectedAlert.agent_attribution.best_tier} />}
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      {selectedAlert.agent_attribution.hit_count} fingerprint(s) ·{" "}
+                      {Math.round(selectedAlert.agent_attribution.confidence * 100)}% confidence
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs">
+                    {selectedAlert.agent_attribution.attributed_framework ? (
+                      <>
+                        Tooling attributed to <span className="font-semibold">{selectedAlert.agent_attribution.attributed_framework}</span>{" "}
+                        from framework-exclusive (T1) evidence. Operator identity remains unverified.
+                      </>
+                    ) : (
+                      "Agent-tooling markers matched, but none is exclusive to one framework — no attribution claimed."
+                    )}
+                  </p>
+                  <div className="mt-2 space-y-1">
+                    {selectedAlert.agent_attribution.candidate_frameworks.map((c) => (
+                      <div key={c.framework} className="flex items-center gap-2 text-[11px]">
+                        <span className="w-32 truncate">{c.framework}</span>
+                        <div className="h-1.5 flex-1 rounded-full bg-[var(--bg-elevated)]">
+                          <div className="h-1.5 rounded-full bg-rose-500" style={{ width: `${c.score * 100}%` }} />
+                        </div>
+                        <span className="w-10 text-right tabular-nums text-[var(--text-muted)]">{Math.round(c.score * 100)}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">

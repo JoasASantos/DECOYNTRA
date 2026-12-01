@@ -13,7 +13,21 @@ from app.core.config import settings
 from app.core.observability import configure_observability
 from app.core.security import decode_access_token, rate_limiter
 from app.db.session import init_db
-from app.routers import approvals, audit, auth, cortex, ingest, integrations, metrics, mirage, sentinel, tenants
+from app.routers import (
+    approvals,
+    audit,
+    auth,
+    connectors,
+    cortex,
+    ingest,
+    integrations,
+    intel,
+    metrics,
+    mirage,
+    sentinel,
+    taxii,
+    tenants,
+)
 from app.routers.phase2 import atlas_router, hunt_router, morph_router, proof_router, research_router, twin_router, zero_router
 from app.ws.manager import ws_manager
 
@@ -104,6 +118,8 @@ for router in (
     audit.router,
     metrics.router,
     integrations.router,
+    intel.router,
+    connectors.router,
     morph_router,
     twin_router,
     atlas_router,
@@ -113,3 +129,6 @@ for router in (
     research_router,
 ):
     app.include_router(router, prefix=settings.api_prefix)
+
+# TAXII 2.1 lives at the conventional root path (/taxii2/), outside the versioned API prefix.
+app.include_router(taxii.router)

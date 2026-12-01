@@ -11,7 +11,7 @@ COPY modules ./modules
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 
-ENV PYTHONPATH=/app:/app/apps/api:/app/apps/worker:/app/packages/event-schema:/app/packages/policy-engine:/app/packages/deception-sdk:/app/packages/integration-sdk:/app/modules
+ENV PYTHONPATH=/app:/app/apps/api:/app/apps/worker:/app/packages/event-schema:/app/packages/policy-engine:/app/packages/deception-sdk:/app/packages/integration-sdk:/app/packages/agent-signatures:/app/modules
 USER 10001
 
 CMD ["python", "-m", "worker.main"]

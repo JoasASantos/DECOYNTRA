@@ -67,6 +67,8 @@ export interface TelemetryEvent {
   detection_confidence: number;
   mitre_techniques: string[];
   redacted_payload: Record<string, unknown>;
+  /** REST returns full hits; the live WebSocket frame carries signature IDs only. */
+  agent_signature_hits?: Array<SignatureHit | string>;
   occurred_at: string;
 }
 
@@ -83,9 +85,115 @@ export interface SentinelAlert {
   inferred_objectives: Array<{ hypothesis: string; confidence: string; note: string }>;
   mitre_mappings: string[];
   explanation: string;
+  agent_framework?: string | null;
+  agent_attribution?: AgentAttribution | null;
   status: string;
   analyst_notes: string;
   created_at: string;
+}
+
+// ---------------------------------------------------------------- Offensive AI agent intelligence
+export type SignatureTier = "T1" | "T2" | "T3";
+
+export interface AgentAttribution {
+  is_known_agent: boolean;
+  attributed_framework: string | null;
+  best_tier: SignatureTier | null;
+  confidence: number;
+  candidate_frameworks: Array<{ framework: string; score: number }>;
+  mitre: string[];
+  hit_count: number;
+}
+
+export interface SignatureHit {
+  signature_id: string;
+  tier: SignatureTier;
+  attribution: string;
+  confidence: number;
+  frameworks: string[];
+  kind: string;
+  field: string;
+  mitre: string[];
+  description: string;
+  evidence: string;
+}
+
+export interface AgentSignature {
+  id: string;
+  source: string;
+  frameworks: string[];
+  tier: SignatureTier;
+  attribution: string;
+  confidence: number;
+  kind: string;
+  mitre: string[];
+  field: string;
+  op: string;
+  nocase: boolean;
+  value: string;
+  description: string;
+  stage: string;
+  reference: string;
+}
+
+export interface SignatureStats {
+  total: number;
+  by_tier: Record<string, number>;
+  by_field: Record<string, number>;
+  frameworks: number;
+  top_frameworks: Array<{ framework: string; signatures: number }>;
+  sources: Array<{ name: string; url: string; license: string; commit: string }>;
+  generated_at: string | null;
+}
+
+export interface AttributionSummary {
+  total_agent_alerts: number;
+  frameworks: Array<{
+    framework: string;
+    alerts: number;
+    sessions: number;
+    first_seen: string;
+    last_seen: string;
+    mitre: string[];
+  }>;
+}
+
+// ---------------------------------------------------------------- Live connectors
+export interface ConnectorTypeSpec {
+  name: string;
+  config: string[];
+  required: string[];
+  secrets: string[];
+  required_secrets: string[];
+  capabilities: string[];
+}
+
+export interface LiveConnector {
+  id: string;
+  connector_type: string;
+  name: string;
+  enabled: boolean;
+  forward_alerts: boolean;
+  min_severity: "low" | "medium" | "high" | "critical";
+  config: Record<string, unknown>;
+  secrets_configured: string[];
+  taxii_token_configured: boolean;
+  last_status: string;
+  last_error: string;
+  last_dispatch_at: string | null;
+  created_at: string;
+  updated_at: string;
+  taxii?: { discovery_url: string; api_root: string; username: string; password: string; note: string };
+}
+
+export interface ConnectorActionResult {
+  ok: boolean;
+  connector: string;
+  detail: string;
+  status_code?: number | null;
+  sent?: number;
+  received?: number;
+  imported?: number;
 }
 
 export interface DefensiveRecommendation {

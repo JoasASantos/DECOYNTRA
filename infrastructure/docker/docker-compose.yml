@@ -43,6 +43,9 @@ services:
       SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
       DEPLOYMENT_CONTROLLER_URL: http://deployment-controller:8090
       CORS_ORIGINS: http://localhost:3000,http://localhost:8080
+      # Fernet key for SIEM/TI connector secrets. Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
+      ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,6 +65,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
       REDIS_URL: redis://redis:6379/0
+      INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
+      ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}
     depends_on:
       postgres:
         condition: service_healthy

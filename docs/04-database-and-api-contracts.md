@@ -37,3 +37,23 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - `GET /api/v1/metrics/command-center` — Live aggregated telemetry KPIs & experimental AFI summary.
 - `GET /api/v1/modules/roadmap` — Status of all 10 DECOYNTRA modules (Active vs Planned).
 - `WS /ws/telemetry?token=...` — Real-time tenant-isolated event & alert stream.
+
+### Offensive AI agent intelligence (`/api/v1/intel`)
+
+- `GET /intel/agent-signatures` (`framework`, `tier`, `field`, `q`, `limit`, `offset`), `GET /intel/agent-signatures/{id}`, `GET /intel/agent-signatures/stats`.
+- `POST /intel/agent-signatures/test` — dry-run a request (`method`, `uri`, `headers`, `body`, `source_ip`) → hits + attribution verdict.
+- `GET /intel/agent-indicators` — full upstream IOC set with provenance; `POST /intel/agent-indicators/import` — copy into the tenant HUNT store (deduplicated, audited).
+- `GET /intel/agent-attribution/summary` — frameworks observed against this tenant (alerts, sessions, first/last seen, ATT&CK).
+- `DeceptionEvent.signature_hits` (schema 1.1.0): sensor-matched signature IDs (`^[A-Za-z0-9._-]{1,64}$`, max 50). Alerts expose `agent_framework` + `agent_attribution`; events expose `agent_signature_hits`.
+
+### Live connectors (`/api/v1/connectors`)
+
+- `GET /connectors/types` — config/secret fields and capabilities per type: `elastic`, `splunk_hec`, `microsoft_sentinel`, `misp`, `taxii_client`, `taxii_server`.
+- `GET/POST /connectors`, `GET/PATCH/DELETE /connectors/{id}` — secrets write-only (only key names are returned); create/update/delete audited.
+- `POST /connectors/{id}/test` · `/send-recent-alerts` · `/push-indicators` (`scope`: `agent_catalog` | `tenant`) · `/pull-indicators` · `/rotate-token` (TAXII server).
+- Table `integration_connectors` (RLS): `connector_type`, `config_json`, `secret_ciphertext` (Fernet), `access_token_hash` (SHA-256, TAXII server), `min_severity`, `forward_alerts`, `last_status`, `last_error`.
+
+### TAXII 2.1 server (`/taxii2/`, outside `/api/v1`)
+
+- Discovery `/taxii2/`, API root `/taxii2/api/`, `/collections/`, `/collections/{id|alias}/objects/` (`limit`, `next`, `match[type]`, `added_after`).
+- Auth: HTTP Basic `tenant_id : dctx_…` token issued by a `taxii_server` connector, or a DECOYNTRA Bearer token.

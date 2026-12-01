@@ -1,0 +1,184 @@
+"""Offensive AI-agent intelligence: signature catalog, indicators, test matching and tenant attribution summary."""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from typing import Any, Literal
+
+from agent_signatures import RequestContext, attribute, default_catalog, load_indicators
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.security import Principal, Role, get_current_principal, require_roles
+from app.db.models import SentinelAlert, ThreatIndicatorRecord
+from app.db.session import get_db, set_tenant_rls_context
+from app.services.audit import record_audit_event
+
+router = APIRouter(prefix="/intel", tags=["Offensive AI Agent Intelligence"])
+
+IMPORTABLE_TYPES = {"ipv4", "ipv6", "domain", "url", "user_agent", "sha256", "md5", "uri_string", "http_header"}
+
+
+class SignatureTestRequest(BaseModel):
+    method: str = Field(default="GET", max_length=10)
+    uri: str = Field(default="/", max_length=4096)
+    headers: dict[str, str] = Field(default_factory=dict, max_length=100)
+    body: str = Field(default="", max_length=16_384)
+    source_ip: str = Field(default="", max_length=64)
+
+
+class IndicatorImportRequest(BaseModel):
+    types: list[str] = Field(default_factory=lambda: ["ipv4", "ipv6", "domain", "url", "user_agent"])
+    min_confidence: Literal["low", "medium", "high"] = "medium"
+    frameworks: list[str] = Field(default_factory=list, max_length=100)
+
+
+@router.get("/agent-signatures/stats")
+def signature_stats(principal: Principal = Depends(get_current_principal)):
+    return default_catalog().stats()
+
+
+@router.get("/agent-signatures")
+def list_signatures(
+    framework: str | None = None,
+    tier: Literal["T1", "T2", "T3"] | None = None,
+    field: str | None = None,
+    q: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    principal: Principal = Depends(get_current_principal),
+):
+    rows = default_catalog().search(framework=framework, tier=tier, field=field, q=q)
+    return {"total": len(rows), "offset": offset, "items": [s.public_dict() for s in rows[offset:offset + limit]]}
+
+
+@router.get("/agent-signatures/{signature_id}")
+def get_signature(signature_id: str, principal: Principal = Depends(get_current_principal)):
+    sig = default_catalog().by_id.get(signature_id)
+    if sig is None:
+        raise HTTPException(status_code=404, detail="Signature not found.")
+    return sig.public_dict()
+
+
+@router.post("/agent-signatures/test")
+def test_request_against_catalog(
+    payload: SignatureTestRequest,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR, Role.ANALYST)),
+):
+    """Dry-run: which fingerprints would a request trigger, and what attribution would SENTINEL make?"""
+    hits = default_catalog().match(RequestContext(**payload.model_dump()), max_hits=50)
+    return {"hits": [h.to_dict() for h in hits], "attribution": attribute(hits).to_dict()}
+
+
+@router.get("/agent-indicators")
+def list_agent_indicators(
+    type: str | None = None,
+    framework: str | None = None,
+    confidence: Literal["low", "medium", "high"] | None = None,
+    include_expired: bool = False,
+    limit: int = Query(default=200, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
+    principal: Principal = Depends(get_current_principal),
+):
+    rows = load_indicators(include_expired=include_expired)
+    if type:
+        rows = [r for r in rows if r["type"] == type]
+    if framework:
+        rows = [r for r in rows if framework.lower() in r["framework"].lower().split()]
+    if confidence:
+        rows = [r for r in rows if r["confidence"] == confidence]
+    return {
+        "total": len(rows),
+        "by_type": dict(Counter(r["type"] for r in rows)),
+        "items": rows[offset:offset + limit],
+    }
+
+
+@router.post("/agent-indicators/import")
+def import_agent_indicators(
+    payload: IndicatorImportRequest,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    """Copy catalog indicators into the tenant's HUNT indicator store (deduplicated), so STIX/TAXII/MISP carry them."""
+    bad = set(payload.types) - IMPORTABLE_TYPES
+    if bad:
+        raise HTTPException(status_code=400, detail=f"Unsupported indicator types: {sorted(bad)}")
+    rank = {"low": 0, "medium": 1, "high": 2}
+    floor = rank[payload.min_confidence]
+    fw_filter = {f.lower() for f in payload.frameworks}
+
+    set_tenant_rls_context(db, principal.tenant_id)
+    existing = {
+        (t, v) for t, v in db.execute(
+            select(ThreatIndicatorRecord.indicator_type, ThreatIndicatorRecord.value)
+            .where(ThreatIndicatorRecord.tenant_id == principal.tenant_id)
+        ).all()
+    }
+    added = 0
+    for ind in load_indicators():
+        if ind["type"] not in payload.types or rank.get(ind["confidence"], 0) < floor:
+            continue
+        if fw_filter and not fw_filter & set(ind["framework"].lower().split()):
+            continue
+        key = (ind["type"], ind["value"][:255])
+        if key in existing:
+            continue
+        existing.add(key)
+        db.add(ThreatIndicatorRecord(
+            tenant_id=principal.tenant_id,
+            indicator_type=ind["type"],
+            value=ind["value"][:255],
+            confidence={"high": 0.9, "medium": 0.7, "low": 0.5}[ind["confidence"]],
+            source="agent-signatures",
+            notes=f"[{ind['framework']}] {ind['context']}"[:1000],
+        ))
+        added += 1
+        if added >= 5000:
+            break
+
+    record_audit_event(
+        db,
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role.value,
+        action="intel.agent_indicators.imported",
+        resource_type="threat_indicator",
+        resource_id=principal.tenant_id,
+        details={"added": added, "types": payload.types, "min_confidence": payload.min_confidence},
+    )
+    db.commit()
+    return {"imported": added}
+
+
+@router.get("/agent-attribution/summary")
+def tenant_agent_attribution_summary(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Which offensive agent frameworks have touched this tenant's deception fabric."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    rows = db.execute(
+        select(SentinelAlert.agent_framework, SentinelAlert.rule_id, SentinelAlert.session_id,
+               SentinelAlert.created_at, SentinelAlert.agent_attribution_json)
+        .where(SentinelAlert.tenant_id == principal.tenant_id, SentinelAlert.rule_id.like("SENTINEL-AGENT-%"))
+    ).all()
+    per_fw: dict[str, dict[str, Any]] = {}
+    for fw, rule_id, session_id, created_at, attribution_json in rows:
+        key = fw or "unattributed-agent-technique"
+        bucket = per_fw.setdefault(key, {"framework": key, "alerts": 0, "sessions": set(), "first_seen": created_at,
+                                         "last_seen": created_at, "mitre": set()})
+        bucket["alerts"] += 1
+        bucket["sessions"].add(session_id)
+        bucket["first_seen"] = min(bucket["first_seen"], created_at)
+        bucket["last_seen"] = max(bucket["last_seen"], created_at)
+        bucket["mitre"].update(json.loads(attribution_json or "{}").get("mitre", []))
+    items = sorted(per_fw.values(), key=lambda b: b["alerts"], reverse=True)
+    return {
+        "total_agent_alerts": len(rows),
+        "frameworks": [
+            {**b, "sessions": len(b["sessions"]), "mitre": sorted(b["mitre"]),
+             "first_seen": b["first_seen"].isoformat(), "last_seen": b["last_seen"].isoformat()}
+            for b in items
+        ],
+    }

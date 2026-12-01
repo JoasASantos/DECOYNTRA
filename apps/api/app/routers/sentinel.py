@@ -49,6 +49,7 @@ def list_telemetry_events(
             "mitre_techniques": json.loads(r.mitre_techniques_json),
             "policy_decision": r.policy_decision,
             "redacted_payload": json.loads(r.redacted_payload_json),
+            "agent_signature_hits": json.loads(r.signature_hits_json or "[]"),
             "occurred_at": r.occurred_at.isoformat(),
         }
         for r in rows
@@ -75,6 +76,8 @@ def list_alerts(principal: Principal = Depends(get_current_principal), db: Sessi
             "inferred_objectives": json.loads(a.inferred_objectives_json),
             "mitre_mappings": json.loads(a.mitre_mappings_json),
             "explanation": a.explanation,
+            "agent_framework": a.agent_framework,
+            "agent_attribution": json.loads(a.agent_attribution_json or "{}") or None,
             "status": a.status,
             "analyst_notes": a.analyst_notes,
             "created_at": a.created_at.isoformat(),
