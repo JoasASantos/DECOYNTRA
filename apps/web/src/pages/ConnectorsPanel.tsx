@@ -3,569 +3,776 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Inbox,
+  CheckCircle2,
   Copy,
+  Inbox,
   KeyRound,
+  Lock,
+  Pause,
+  Pencil,
+  Play,
   Plug,
-  Plus,
   RotateCcw,
   Send,
+  ShieldAlert,
   Stethoscope,
   Trash2,
-  X,
 } from "lucide-react";
 import { apiFetch } from "../lib/api";
-import { toast } from "../lib/toast";
 import { formatDateTime, timeAgo } from "../lib/time";
+import { toast } from "../lib/toast";
 import type { ConnectorActionResult, ConnectorDeliveryItem, ConnectorTypeSpec, LiveConnector } from "../types";
-import { Badge, Button, Card, Input, Select, severityVariant } from "../components/ui/primitives";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  Menu,
+  Modal,
+  Segmented,
+  Select,
+  Skeleton,
+  cn,
+  severityVariant,
+  type MenuItem,
+} from "../components/ui/primitives";
 
-const FIELD_META: Record<string, { label: string; placeholder?: string; kind?: "number" | "list" }> = {
-  base_url: { label: "Base URL", placeholder: "https://siem.example.com" },
-  index: { label: "Index / data stream", placeholder: "logs-decoyntra.alerts-default" },
+// ------------------------------------------------------------------------------------------------ catalog
+type CatalogKind = "connector" | "webhook" | "wazuh";
+interface CatalogEntry {
+  key: string;
+  name: string;
+  mark: string;
+  category: "SIEM" | "Threat intel" | "Webhook";
+  blurb: string;
+  caps: string[];
+  kind: CatalogKind;
+}
+const CATALOG: CatalogEntry[] = [
+  { key: "elastic", name: "Elastic Security", mark: "EL", category: "SIEM", blurb: "ECS alerts via _bulk", caps: ["Alerts"], kind: "connector" },
+  { key: "splunk_hec", name: "Splunk", mark: "SP", category: "SIEM", blurb: "HTTP Event Collector", caps: ["Alerts"], kind: "connector" },
+  { key: "microsoft_sentinel", name: "Microsoft Sentinel", mark: "MS", category: "SIEM", blurb: "Logs Ingestion API", caps: ["Alerts"], kind: "connector" },
+  { key: "wazuh", name: "Wazuh", mark: "WZ", category: "SIEM", blurb: "JSON event format", caps: ["Preview"], kind: "wazuh" },
+  { key: "misp", name: "MISP", mark: "MI", category: "Threat intel", blurb: "Events and attributes", caps: ["Alerts", "Push IOCs", "Pull IOCs"], kind: "connector" },
+  { key: "taxii_client", name: "TAXII collection", mark: "TX", category: "Threat intel", blurb: "OpenCTI, Sentinel TI", caps: ["Push IOCs", "Pull IOCs"], kind: "connector" },
+  { key: "taxii_server", name: "DECOYNTRA TAXII", mark: "DX", category: "Threat intel", blurb: "Let your TIP pull from us", caps: ["Serve feed"], kind: "connector" },
+  { key: "webhook", name: "Webhook", mark: "WH", category: "Webhook", blurb: "Check an HTTPS endpoint", caps: ["SSRF check"], kind: "webhook" },
+];
+const CATALOG_BY_KEY = Object.fromEntries(CATALOG.map((c) => [c.key, c]));
+
+const FIELD: Record<string, { label: string; placeholder?: string; kind?: "number" | "list"; wide?: boolean }> = {
+  base_url: { label: "URL", placeholder: "https://siem.example.com", wide: true },
+  index: { label: "Index", placeholder: "logs-decoyntra.alerts-default" },
   sourcetype: { label: "Sourcetype", placeholder: "decoyntra:alert" },
-  azure_tenant_id: { label: "Entra ID tenant ID", placeholder: "00000000-0000-0000-0000-000000000000" },
-  client_id: { label: "App (client) ID", placeholder: "00000000-0000-0000-0000-000000000000" },
-  dce_endpoint: { label: "Data Collection Endpoint", placeholder: "https://<dce>.<region>.ingest.monitor.azure.com" },
-  dcr_immutable_id: { label: "DCR immutable ID", placeholder: "dcr-0123456789abcdef0123456789abcdef" },
-  stream_name: { label: "Stream name", placeholder: "Custom-DecoyntraAlerts_CL" },
-  distribution: { label: "Distribution (0–3)", placeholder: "0", kind: "number" },
-  pull_tags: { label: "Pull tags (comma-separated)", placeholder: "tlp:amber, ai-agent", kind: "list" },
+  azure_tenant_id: { label: "Tenant ID", placeholder: "00000000-0000-…" },
+  client_id: { label: "Client ID", placeholder: "00000000-0000-…" },
+  dce_endpoint: { label: "DCE endpoint", placeholder: "https://<dce>.ingest.monitor.azure.com", wide: true },
+  dcr_immutable_id: { label: "DCR immutable ID", placeholder: "dcr-…" },
+  stream_name: { label: "Stream", placeholder: "Custom-DecoyntraAlerts_CL" },
+  distribution: { label: "Distribution", placeholder: "0", kind: "number" },
+  pull_tags: { label: "Pull tags", placeholder: "tlp:amber, ai-agent", kind: "list" },
   pull_last: { label: "Pull window", placeholder: "30d" },
-  api_root_url: { label: "TAXII API root", placeholder: "https://opencti.example.com/taxii2/root/" },
-  collection_id: { label: "Collection ID", placeholder: "collection id or uuid" },
+  api_root_url: { label: "API root", placeholder: "https://tip.example.com/taxii2/root/", wide: true },
+  collection_id: { label: "Collection", placeholder: "collection id" },
   username: { label: "Username" },
-  collections: { label: "Collections", placeholder: "agent-signatures, tenant-indicators", kind: "list" },
+  collections: { label: "Collections", placeholder: "agent-signatures, tenant-indicators", kind: "list", wide: true },
   api_key: { label: "API key" },
   token: { label: "HEC token" },
   client_secret: { label: "Client secret" },
-  auth_key: { label: "MISP auth key" },
+  auth_key: { label: "Auth key" },
   password: { label: "Password" },
 };
-
-const TYPE_HINTS: Record<string, string> = {
-  elastic: "Indexes ECS 8.11 alert documents with _bulk. Use an API key limited to create_doc on the target data stream.",
-  splunk_hec: "Sends events to /services/collector/event. Use a dedicated HEC token bound to a deception index.",
-  microsoft_sentinel:
-    "Logs Ingestion API: an Entra ID app with Monitoring Metrics Publisher on the DCR, a DCE, and a custom table (e.g. DecoyntraAlerts_CL).",
-  misp: "Creates one MISP event per alert (ip-src, user-agent, ATT&CK galaxy tags), pushes the agent catalog, and pulls to_ids attributes.",
-  taxii_client: "Pushes STIX 2.1 indicators to a remote collection (OpenCTI, MISP-TAXII, Sentinel TI) and pulls indicators back.",
-  taxii_server:
-    "Exposes /taxii2/ so a SIEM or TIP can pull the agent catalog and this tenant's indicators. Credentials are shown once.",
-};
-
 const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 
-function statusVariant(c: LiveConnector): "success" | "critical" | "neutral" | "planned" {
-  if (!c.enabled) return "planned";
-  if (c.last_status === "ok") return "success";
-  if (c.last_status === "error") return "critical";
-  return "neutral";
-}
-
-function CopyField({ label, value }: { label: string; value: string }) {
+function Mark({ code, size = "md" }: { code: string; size?: "sm" | "md" }) {
   return (
-    <div>
-      <div className="text-[11px] text-[var(--text-muted)]">{label}</div>
-      <div className="mt-0.5 flex items-center gap-1.5">
-        <code className="flex-1 truncate rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px]">
-          {value}
-        </code>
-        <Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(value)} title="Copy">
-          <Copy className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function DeliveryQueue({ connector }: { connector: LiveConnector }) {
-  const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const { pending, delivered, dead } = connector.queue ?? { pending: 0, delivered: 0, dead: 0 };
-  const list = useQuery({
-    queryKey: ["connector-deliveries", connector.id],
-    queryFn: () => apiFetch<{ items: ConnectorDeliveryItem[] }>(`/connectors/${connector.id}/deliveries?limit=20`),
-    enabled: open,
-  });
-  const retry = useMutation({
-    mutationFn: () =>
-      apiFetch<{ requeued: number; delivered: number }>(`/connectors/${connector.id}/deliveries/retry`, { method: "POST" }),
-    meta: { errorMessage: "Couldn't retry deliveries" },
-    onSuccess: (r) => {
-      toast[r.delivered ? "success" : "info"](
-        r.delivered ? `Delivered ${r.delivered} alert${r.delivered === 1 ? "" : "s"}` : `Re-queued ${r.requeued}; still failing`
-      );
-      qc.invalidateQueries({ queryKey: ["live-connectors"] });
-      qc.invalidateQueries({ queryKey: ["connector-deliveries", connector.id] });
-    },
-  });
-  if (!pending && !delivered && !dead) return null;
-
-  return (
-    <div className="mt-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-[12.5px]">
-        <Inbox className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-        <span className="tabular">
-          <span className="font-medium">{delivered}</span> <span className="text-[var(--text-muted)]">delivered</span>
-        </span>
-        {pending > 0 && (
-          <span className="tabular" title="Waiting for the next retry">
-            <span className="font-medium text-[var(--heat-1)]">{pending}</span> <span className="text-[var(--text-muted)]">retrying</span>
-          </span>
-        )}
-        {dead > 0 && (
-          <span className="tabular" title="Gave up after all retries">
-            <span className="font-medium text-[var(--heat-2)]">{dead}</span> <span className="text-[var(--text-muted)]">failed</span>
-          </span>
-        )}
-        <span className="ml-auto flex gap-1">
-          {(pending > 0 || dead > 0) && (
-            <Button size="sm" variant="ghost" disabled={retry.isPending} onClick={() => retry.mutate()}>
-              <RotateCcw className="h-3.5 w-3.5" /> {retry.isPending ? "Retrying…" : "Retry now"}
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-            {open ? "Hide" : "Deliveries"}
-          </Button>
-        </span>
-      </div>
-      {open && (
-        <ul className="max-h-60 divide-y divide-[var(--border-subtle)] overflow-y-auto border-t border-[var(--border-subtle)]">
-          {list.isLoading && <li className="px-3 py-3 text-[12.5px] text-[var(--text-muted)]">Loading deliveries…</li>}
-          {list.data?.items.map((d) => (
-            <li key={d.id} className="flex items-start gap-2.5 px-3 py-2 text-[12.5px]">
-              <Badge variant={d.status === "delivered" ? "success" : d.status === "dead" ? "critical" : "warning"}>
-                {d.status === "pending" ? "retrying" : d.status === "dead" ? "failed" : "delivered"}
-              </Badge>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <Badge variant={severityVariant(d.alert.severity)} className="capitalize">
-                    {d.alert.severity}
-                  </Badge>
-                  <span className="truncate">{d.alert.title}</span>
-                </div>
-                {d.last_error && d.status !== "delivered" && (
-                  <div className="mt-0.5 truncate text-[var(--text-muted)]" title={d.last_error}>
-                    {d.last_error}
-                  </div>
-                )}
-              </div>
-              <span className="shrink-0 text-right text-[var(--text-muted)]">
-                {d.status === "pending" && d.next_attempt_at
-                  ? `attempt ${d.attempts + 1} soon`
-                  : d.status === "dead"
-                    ? `${d.attempts} attempts`
-                    : timeAgo(d.delivered_at)}
-              </span>
-            </li>
-          ))}
-        </ul>
+    <span
+      aria-hidden
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] font-semibold tracking-wide text-[var(--text-primary)]",
+        size === "sm" ? "h-7 w-7 text-[10.5px]" : "h-9 w-9 text-[11.5px]"
       )}
-    </div>
+    >
+      {code}
+    </span>
   );
 }
 
-function CreateConnectorForm({
+function connectorState(c: LiveConnector): { label: string; tone: "success" | "critical" | "neutral" | "planned" | "warning" } {
+  if (!c.enabled) return { label: "Paused", tone: "planned" };
+  if (c.connector_type === "taxii_server") return { label: "Serving", tone: "success" };
+  if (c.queue?.dead) return { label: "Failed", tone: "critical" };
+  if (c.last_status === "error" || c.queue?.pending) return { label: "Degraded", tone: "warning" };
+  if (c.last_status === "ok") return { label: "Healthy", tone: "success" };
+  return { label: "Idle", tone: "neutral" };
+}
+
+function destination(c: LiveConnector) {
+  const cfg = c.config as Record<string, string>;
+  return cfg.base_url || cfg.dce_endpoint || cfg.api_root_url || (c.connector_type === "taxii_server" ? "/taxii2/" : "—");
+}
+
+// ------------------------------------------------------------------------------------------------ configure
+function ConfigureModal({
+  onClose,
   types,
-  onCreated,
-  onCancel,
+  typeKey,
+  existing,
+  onSaved,
 }: {
+  onClose: () => void;
   types: Record<string, ConnectorTypeSpec>;
-  onCreated: (c: LiveConnector) => void;
-  onCancel: () => void;
+  typeKey: string;
+  existing?: LiveConnector;
+  onSaved: (c: LiveConnector) => void;
 }) {
-  const [type, setType] = useState("elastic");
-  const [name, setName] = useState("");
-  const [config, setConfig] = useState<Record<string, string>>({});
+  const qc = useQueryClient();
+  const spec = types[typeKey];
+  const entry = CATALOG_BY_KEY[typeKey];
+  const toText = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v));
+  const [name, setName] = useState(existing?.name ?? "");
+  const [config, setConfig] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(existing?.config ?? {}).map(([k, v]) => [k, toText(v)]))
+  );
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [minSeverity, setMinSeverity] = useState<(typeof SEVERITIES)[number]>("high");
-  const [forwardAlerts, setForwardAlerts] = useState(true);
-  const spec = types[type];
+  const [minSeverity, setMinSeverity] = useState<string>(existing?.min_severity ?? "high");
+  const [forward, setForward] = useState(existing?.forward_alerts ?? true);
   const canForward = spec?.capabilities.includes("alerts");
 
-  const create = useMutation({
+  const save = useMutation({
     mutationFn: () => {
       const cfg: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(config)) {
         if (!spec?.config.includes(k) || v.trim() === "") continue;
-        const kind = FIELD_META[k]?.kind;
+        const kind = FIELD[k]?.kind;
         cfg[k] = kind === "number" ? Number(v) : kind === "list" ? v.split(",").map((x) => x.trim()).filter(Boolean) : v.trim();
       }
       const sec = Object.fromEntries(Object.entries(secrets).filter(([k, v]) => spec?.secrets.includes(k) && v));
-      return apiFetch<LiveConnector>("/connectors", {
-        method: "POST",
-        body: JSON.stringify({
-          connector_type: type,
-          name: name || spec?.name || type,
-          config: cfg,
-          secrets: sec,
-          min_severity: minSeverity,
-          forward_alerts: canForward ? forwardAlerts : false,
-        }),
-      });
+      const body = {
+        name: name || entry?.name || typeKey,
+        config: cfg,
+        secrets: sec,
+        min_severity: minSeverity,
+        forward_alerts: canForward ? forward : false,
+      };
+      return existing
+        ? apiFetch<LiveConnector>(`/connectors/${existing.id}`, { method: "PATCH", body: JSON.stringify(body) })
+        : apiFetch<LiveConnector>("/connectors", { method: "POST", body: JSON.stringify({ ...body, connector_type: typeKey }) });
     },
-    onSuccess: onCreated,
+    meta: { silent: true },
+    onSuccess: (c) => {
+      toast.success(existing ? `Saved ${c.name}` : `Connected ${c.name}`);
+      qc.invalidateQueries({ queryKey: ["live-connectors"] });
+      onSaved(c);
+    },
   });
 
+  if (!spec) return null;
   return (
-    <Card className="p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">New connector</h3>
-        <Button size="sm" variant="ghost" onClick={onCancel} aria-label="Close">
-          <X className="h-4 w-4" />
-        </Button>
+    <Modal
+      open
+      onClose={onClose}
+      size="md"
+      title={
+        <span className="flex items-center gap-2.5">
+          {entry && <Mark code={entry.mark} size="sm" />}
+          {existing ? `Edit ${existing.name}` : `Connect ${entry?.name ?? spec.name}`}
+        </span>
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? "Validating…" : existing ? "Save" : "Connect"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+        <label className="col-span-2 space-y-1">
+          <span className="text-[12.5px] text-[var(--text-muted)]">Name</span>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={entry?.name} />
+        </label>
+        {spec.config.map((k) => (
+          <label key={k} className={cn("space-y-1", FIELD[k]?.wide && "col-span-2")}>
+            <span className="text-[12.5px] text-[var(--text-muted)]">
+              {FIELD[k]?.label ?? k}
+              {spec.required.includes(k) && <span className="text-[var(--heat-2)]"> *</span>}
+            </span>
+            <Input
+              value={config[k] ?? ""}
+              onChange={(e) => setConfig((c) => ({ ...c, [k]: e.target.value }))}
+              placeholder={FIELD[k]?.placeholder}
+              className="font-mono text-[12.5px]"
+            />
+          </label>
+        ))}
+        {spec.secrets.map((k) => (
+          <label key={k} className="space-y-1">
+            <span className="flex items-center gap-1 text-[12.5px] text-[var(--text-muted)]">
+              <Lock className="h-3 w-3" /> {FIELD[k]?.label ?? k}
+              {spec.required_secrets?.includes(k) && !existing && <span className="text-[var(--heat-2)]">*</span>}
+            </span>
+            <Input
+              type="password"
+              autoComplete="off"
+              value={secrets[k] ?? ""}
+              onChange={(e) => setSecrets((s) => ({ ...s, [k]: e.target.value }))}
+              placeholder={existing?.secrets_configured.includes(k) ? "•••••• unchanged" : undefined}
+            />
+          </label>
+        ))}
+        {canForward && (
+          <div className="col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] px-3 py-2">
+            <label className="flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={forward} onChange={(e) => setForward(e.target.checked)} />
+              Forward detections
+            </label>
+            <label className="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">
+              at or above
+              <Select value={minSeverity} onChange={(e) => setMinSeverity(e.target.value)} className="h-8 w-28 capitalize" disabled={!forward}>
+                {SEVERITIES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
+        )}
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-xs">
-          <span className="text-[var(--text-muted)]">Type</span>
-          <Select
-            value={type}
-            onChange={(e) => {
-              setType(e.target.value);
-              setConfig({});
-              setSecrets({});
+      {save.error && <ErrorState className="mt-3" error={save.error} />}
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ deliveries
+function DeliveriesModal({ connector, onClose }: { connector: LiveConnector | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [filter, setFilter] = useState<"all" | "pending" | "dead" | "delivered">("all");
+  const list = useQuery({
+    queryKey: ["connector-deliveries", connector?.id, filter],
+    queryFn: () =>
+      apiFetch<{ counts: LiveConnector["queue"]; items: ConnectorDeliveryItem[] }>(
+        `/connectors/${connector!.id}/deliveries?limit=100${filter === "all" ? "" : `&status=${filter}`}`
+      ),
+    enabled: !!connector,
+  });
+  const retry = useMutation({
+    mutationFn: () => apiFetch<{ requeued: number; delivered: number }>(`/connectors/${connector!.id}/deliveries/retry`, { method: "POST" }),
+    meta: { errorMessage: "Retry failed" },
+    onSuccess: (r) => {
+      toast[r.delivered ? "success" : "info"](r.delivered ? `Delivered ${r.delivered}` : `Re-queued ${r.requeued}, still failing`);
+      ["live-connectors", "connector-deliveries"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+  if (!connector) return null;
+  const c = list.data?.counts ?? connector.queue;
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title={`Deliveries: ${connector.name}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          <Button onClick={() => retry.mutate()} disabled={retry.isPending || !(c.pending || c.dead)}>
+            <RotateCcw className="h-3.5 w-3.5" /> {retry.isPending ? "Retrying…" : "Retry undelivered"}
+          </Button>
+        </>
+      }
+    >
+      <Segmented
+        label="Delivery status"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: "All", count: c.pending + c.dead + c.delivered },
+          { value: "pending", label: "Retrying", count: c.pending },
+          { value: "dead", label: "Failed", count: c.dead },
+          { value: "delivered", label: "Delivered", count: c.delivered },
+        ]}
+      />
+      <div className="mt-3 max-h-[50vh] overflow-y-auto rounded-[var(--radius-inner)] border border-[var(--border-subtle)]">
+        {list.isLoading ? (
+          <Skeleton className="m-3 h-20" />
+        ) : (list.data?.items.length ?? 0) === 0 ? (
+          <p className="p-6 text-center text-[13px] text-[var(--text-muted)]">Nothing here.</p>
+        ) : (
+          <table className="w-full text-left text-[12.5px]">
+            <thead className="sticky top-0 bg-[var(--bg-surface)]">
+              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                <th className="px-3 py-2 font-medium">Status</th>
+                <th className="px-3 py-2 font-medium">Detection</th>
+                <th className="px-3 py-2 text-right font-medium">Attempts</th>
+                <th className="px-3 py-2 font-medium">When</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {list.data!.items.map((d) => (
+                <tr key={d.id} className="align-top">
+                  <td className="px-3 py-2">
+                    <Badge variant={d.status === "delivered" ? "success" : d.status === "dead" ? "critical" : "warning"}>
+                      {d.status === "pending" ? "Retrying" : d.status === "dead" ? "Failed" : "Delivered"}
+                    </Badge>
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={severityVariant(d.alert.severity)} className="capitalize">
+                        {d.alert.severity}
+                      </Badge>
+                      <span className="truncate">{d.alert.title}</span>
+                    </div>
+                    {d.last_error && d.status !== "delivered" && (
+                      <div className="mt-1 line-clamp-2 font-mono text-[11.5px] text-[var(--text-muted)]" title={d.last_error}>
+                        {d.last_error}
+                      </div>
+                    )}
+                  </td>
+                  <td className="tabular px-3 py-2 text-right">{d.attempts}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-[var(--text-muted)]" title={formatDateTime(d.delivered_at ?? d.created_at)}>
+                    {timeAgo(d.delivered_at ?? d.created_at)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ small modals
+function CredentialsModal({ creds, onClose }: { creds: { username: string; password: string } | null; onClose: () => void }) {
+  if (!creds) return null;
+  const rows: Array<[string, string]> = [
+    ["Discovery URL", `${window.location.origin}/taxii2/`],
+    ["Username", creds.username],
+    ["Password", creds.password],
+  ];
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="md"
+      title={
+        <span className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[var(--heat-1)]" /> TAXII credentials
+        </span>
+      }
+      description="Shown once. Store the password now."
+      footer={<Button onClick={onClose}>Done</Button>}
+    >
+      <dl className="space-y-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[110px_1fr_auto] items-center gap-2">
+            <dt className="text-[12.5px] text-[var(--text-muted)]">{k}</dt>
+            <dd className="truncate rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-[12px]">{v}</dd>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Copy ${k}`}
+              onClick={() => {
+                navigator.clipboard?.writeText(v);
+                toast.success(`${k} copied`);
+              }}
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        ))}
+      </dl>
+    </Modal>
+  );
+}
+
+function WebhookModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [url, setUrl] = useState("");
+  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const check = useMutation({
+    mutationFn: () =>
+      apiFetch<{ endpoint_url: string }>("/integrations/webhook/validate", { method: "POST", body: JSON.stringify({ webhook_url: url }) }),
+    meta: { silent: true },
+    onSuccess: (r) => setResult({ ok: true, msg: `${r.endpoint_url} is allowed` }),
+    onError: (e: Error) => setResult({ ok: false, msg: e.message }),
+  });
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="md"
+      title={
+        <span className="flex items-center gap-2.5">
+          <Mark code="WH" size="sm" /> Check a webhook
+        </span>
+      }
+      description="Private, loopback and metadata addresses are refused."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          <Button onClick={() => check.mutate()} disabled={!url || check.isPending}>
+            Check
+          </Button>
+        </>
+      }
+    >
+      <Input
+        value={url}
+        onChange={(e) => {
+          setUrl(e.target.value);
+          setResult(null);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && url && check.mutate()}
+        placeholder="https://hooks.example.com/decoyntra"
+        className="font-mono text-[12.5px]"
+        aria-label="Webhook URL"
+      />
+      {result && (
+        <p className={cn("mt-2 flex items-center gap-1.5 text-[13px]", result.ok ? "text-[var(--ok)]" : "text-[var(--heat-2)]")}>
+          {result.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />} {result.msg}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
+function WazuhModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const q = useQuery({
+    queryKey: ["wazuh-preview"],
+    queryFn: () => apiFetch<Array<Record<string, unknown>>>("/integrations/wazuh/preview"),
+    enabled: open,
+  });
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className="flex items-center gap-2.5">
+          <Mark code="WZ" size="sm" /> Wazuh event preview
+        </span>
+      }
+      description="Your latest five detections in Wazuh JSON."
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              navigator.clipboard?.writeText(JSON.stringify(q.data ?? [], null, 2));
+              toast.success("Copied");
             }}
           >
-            {Object.entries(types).map(([k, t]) => (
-              <option key={k} value={k}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="text-[var(--text-muted)]">Name</span>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={spec?.name} />
-        </label>
-      </div>
-      {TYPE_HINTS[type] && <p className="mt-3 text-[11px] text-[var(--text-muted)]">{TYPE_HINTS[type]}</p>}
-
-      {spec && spec.config.length > 0 && (
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {spec.config.map((k) => (
-            <label key={k} className="space-y-1 text-xs">
-              <span className="text-[var(--text-muted)]">
-                {FIELD_META[k]?.label ?? k}
-                {spec.required.includes(k) && <span className="text-[var(--heat-2)]"> *</span>}
-              </span>
-              <Input
-                value={config[k] ?? ""}
-                onChange={(e) => setConfig((c) => ({ ...c, [k]: e.target.value }))}
-                placeholder={FIELD_META[k]?.placeholder}
-                className="font-mono text-xs"
-              />
-            </label>
-          ))}
-        </div>
+            <Copy className="h-3.5 w-3.5" /> Copy
+          </Button>
+          <Button onClick={onClose}>Close</Button>
+        </>
+      }
+    >
+      {q.isLoading ? (
+        <Skeleton className="h-48" />
+      ) : (
+        <pre className="max-h-[50vh] overflow-auto rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[11.5px] leading-5">
+          {JSON.stringify(q.data ?? [], null, 2)}
+        </pre>
       )}
-
-      {spec && spec.secrets.length > 0 && (
-        <div className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-            <KeyRound className="h-3.5 w-3.5" /> Secrets are encrypted at rest and never returned by the API.
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {spec.secrets.map((k) => (
-              <label key={k} className="space-y-1 text-xs">
-                <span className="text-[var(--text-muted)]">
-                  {FIELD_META[k]?.label ?? k}
-                  {spec.required_secrets?.includes(k) && <span className="text-[var(--heat-2)]"> *</span>}
-                </span>
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  value={secrets[k] ?? ""}
-                  onChange={(e) => setSecrets((s) => ({ ...s, [k]: e.target.value }))}
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {canForward && (
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-xs">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={forwardAlerts} onChange={(e) => setForwardAlerts(e.target.checked)} />
-            Forward new SENTINEL alerts automatically
-          </label>
-          <label className="flex items-center gap-2">
-            <span className="text-[var(--text-muted)]">at or above</span>
-            <Select
-              value={minSeverity}
-              onChange={(e) => setMinSeverity(e.target.value as (typeof SEVERITIES)[number])}
-              className="h-8 w-28"
-            >
-              {SEVERITIES.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
-          </label>
-        </div>
-      )}
-
-      {create.error && <p className="mt-3 text-xs text-[var(--heat-2)]">{(create.error as Error).message}</p>}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button size="sm" onClick={() => create.mutate()} disabled={create.isPending}>
-          {create.isPending ? "Validating…" : "Create connector"}
-        </Button>
-      </div>
-    </Card>
+    </Modal>
   );
 }
 
-function ConnectorCard({
-  connector,
-  spec,
-  onCredentials,
-}: {
-  connector: LiveConnector;
-  spec?: ConnectorTypeSpec;
-  onCredentials: (creds: { username: string; password: string }) => void;
-}) {
-  const qc = useQueryClient();
-  const [result, setResult] = useState<{ action: string; res: ConnectorActionResult | null; error?: string } | null>(null);
-  const caps = spec?.capabilities ?? [];
-  const refresh = () => qc.invalidateQueries({ queryKey: ["live-connectors"] });
-
-  const action = useMutation({
-    mutationFn: ({ path, body }: { label: string; path: string; body?: unknown }) =>
-      apiFetch<ConnectorActionResult>(`/connectors/${connector.id}/${path}`, {
-        method: "POST",
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-    onSuccess: (res, vars) => {
-      setResult({ action: vars.label, res });
-      refresh();
-    },
-    onError: (e: Error, vars) => setResult({ action: vars.label, res: null, error: e.message }),
-  });
-  const patch = useMutation({
-    mutationFn: (body: Partial<LiveConnector>) =>
-      apiFetch(`/connectors/${connector.id}`, { method: "PATCH", body: JSON.stringify(body) }),
-    onSuccess: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: () => apiFetch(`/connectors/${connector.id}`, { method: "DELETE" }),
-    onSuccess: refresh,
-  });
-  const rotate = useMutation({
-    mutationFn: () =>
-      apiFetch<{ username: string; password: string }>(`/connectors/${connector.id}/rotate-token`, { method: "POST" }),
-    onSuccess: onCredentials,
-  });
-
-  const target =
-    (connector.config.base_url as string) ||
-    (connector.config.dce_endpoint as string) ||
-    (connector.config.api_root_url as string) ||
-    (connector.connector_type === "taxii_server" ? `${window.location.origin}/taxii2/` : "");
-
-  return (
-    <Card className="p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Plug className="h-4 w-4 text-[var(--accent-primary)]" />
-            <span className="truncate text-sm font-semibold">{connector.name}</span>
-          </div>
-          <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{spec?.name ?? connector.connector_type}</div>
-          {target && <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-muted)]">{target}</div>}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={connector.connector_type === "taxii_server" && connector.enabled ? "success" : statusVariant(connector)}>
-            {!connector.enabled ? "disabled" : connector.connector_type === "taxii_server" ? "serving" : connector.last_status}
-          </Badge>
-          {connector.forward_alerts && <Badge variant="accent">alerts ≥ {connector.min_severity}</Badge>}
-        </div>
-      </div>
-
-      {connector.last_error && (
-        <p className="mt-2 rounded-md border border-[color-mix(in_srgb,var(--heat-2)_30%,transparent)] bg-[var(--heat-soft)] p-2 text-[11px] text-[var(--heat-2)]">
-          {connector.last_error}
-        </p>
-      )}
-      <div className="mt-2 text-[11px] text-[var(--text-muted)]">
-        {connector.secrets_configured.length > 0 && <>secrets: {connector.secrets_configured.join(", ")} · </>}
-        {connector.last_dispatch_at ? `last activity ${formatDateTime(connector.last_dispatch_at)}` : "no activity yet"}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {connector.connector_type !== "taxii_server" && (
-          <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => action.mutate({ label: "Test", path: "test" })}>
-            <Stethoscope className="h-3.5 w-3.5" /> Test
-          </Button>
-        )}
-        {caps.includes("alerts") && (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={action.isPending}
-            onClick={() => action.mutate({ label: "Send recent alerts", path: "send-recent-alerts" })}
-          >
-            <Send className="h-3.5 w-3.5" /> Send recent alerts
-          </Button>
-        )}
-        {caps.includes("push_indicators") && (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={action.isPending}
-            onClick={() =>
-              action.mutate({
-                label: "Push agent catalog",
-                path: "push-indicators",
-                body: { scope: "agent_catalog", tiers: ["T1", "T2"] },
-              })
-            }
-          >
-            <ArrowUpFromLine className="h-3.5 w-3.5" /> Push agent catalog
-          </Button>
-        )}
-        {caps.includes("pull_indicators") && (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={action.isPending}
-            onClick={() => action.mutate({ label: "Pull indicators", path: "pull-indicators" })}
-          >
-            <ArrowDownToLine className="h-3.5 w-3.5" /> Pull indicators
-          </Button>
-        )}
-        {connector.connector_type === "taxii_server" && (
-          <Button size="sm" variant="secondary" disabled={rotate.isPending} onClick={() => rotate.mutate()}>
-            <RotateCcw className="h-3.5 w-3.5" /> Rotate credentials
-          </Button>
-        )}
-        <Button size="sm" variant="ghost" onClick={() => patch.mutate({ enabled: !connector.enabled })}>
-          {connector.enabled ? "Disable" : "Enable"}
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          className="ml-auto"
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(`Delete connector "${connector.name}"? Its stored secrets are destroyed.`)) remove.mutate();
-          }}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-
-      {caps.includes("alerts") && <DeliveryQueue connector={connector} />}
-      {action.isPending && <p className="mt-2 text-[11px] text-[var(--text-muted)]">Working…</p>}
-      {result && !action.isPending && (
-        <p className={`mt-2 text-[11px] ${result.res?.ok ? "text-[var(--ok)]" : "text-[var(--heat-2)]"}`}>
-          {result.action}:{" "}
-          {result.error ??
-            [
-              result.res?.detail,
-              result.res?.sent ? `${result.res.sent} sent` : null,
-              result.res?.imported !== undefined ? `${result.res.imported} imported` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-        </p>
-      )}
-      {(patch.error || remove.error || rotate.error) && (
-        <p className="mt-2 text-[11px] text-[var(--heat-2)]">{((patch.error || remove.error || rotate.error) as Error).message}</p>
-      )}
-    </Card>
-  );
-}
-
+// ------------------------------------------------------------------------------------------------ console
 export function ConnectorsPanel() {
   const qc = useQueryClient();
-  const [creating, setCreating] = useState(false);
-  const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
-
-  const { data: types = {} } = useQuery({
+  const typesQ = useQuery({
     queryKey: ["connector-types"],
     queryFn: () => apiFetch<Record<string, ConnectorTypeSpec>>("/connectors/types"),
     staleTime: Infinity,
   });
-  const { data: connectors = [], isLoading } = useQuery({
-    queryKey: ["live-connectors"],
-    queryFn: () => apiFetch<LiveConnector[]>("/connectors"),
+  const listQ = useQuery({ queryKey: ["live-connectors"], queryFn: () => apiFetch<LiveConnector[]>("/connectors"), refetchInterval: 20_000 });
+  const types = typesQ.data ?? {};
+  const connectors = useMemo(() => [...(listQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [listQ.data]);
+
+  const [configure, setConfigure] = useState<{ type: string; existing?: LiveConnector } | null>(null);
+  const [deliveries, setDeliveries] = useState<LiveConnector | null>(null);
+  const [creds, setCreds] = useState<{ username: string; password: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "delete" | "rotate"; c: LiveConnector } | null>(null);
+  const [aux, setAux] = useState<"webhook" | "wazuh" | null>(null);
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ["live-connectors"] });
+  const action = useMutation({
+    mutationFn: ({ c, path, body }: { c: LiveConnector; path: string; label: string; body?: unknown }) =>
+      apiFetch<ConnectorActionResult>(`/connectors/${c.id}/${path}`, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+    meta: { silent: true },
+    onSuccess: (r, v) => {
+      const extra = [r.sent ? `${r.sent} sent` : null, r.imported !== undefined ? `${r.imported} imported` : null].filter(Boolean).join(", ");
+      if (r.ok) toast.success(`${v.label}: ${v.c.name}`, extra || r.detail);
+      else toast.error(`${v.label} failed: ${v.c.name}`, r.detail);
+      refresh();
+    },
+    onError: (e: Error, v) => toast.error(`${v.label} failed: ${v.c.name}`, e.message),
   });
-  const ordered = useMemo(() => [...connectors].sort((a, b) => a.name.localeCompare(b.name)), [connectors]);
+  const patch = useMutation({
+    mutationFn: ({ c, body }: { c: LiveConnector; body: Partial<LiveConnector> }) =>
+      apiFetch(`/connectors/${c.id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    meta: { errorMessage: "Update failed" },
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (c: LiveConnector) => apiFetch(`/connectors/${c.id}`, { method: "DELETE" }),
+    meta: { errorMessage: "Delete failed" },
+    onSuccess: (_r, c) => {
+      toast.success(`Deleted ${c.name}`);
+      setConfirm(null);
+      refresh();
+    },
+  });
+  const rotate = useMutation({
+    mutationFn: (c: LiveConnector) => apiFetch<{ username: string; password: string }>(`/connectors/${c.id}/rotate-token`, { method: "POST" }),
+    meta: { errorMessage: "Rotation failed" },
+    onSuccess: (r) => {
+      setConfirm(null);
+      setCreds(r);
+    },
+  });
+
+  const totals = connectors.reduce(
+    (t, c) => {
+      const s = connectorState(c).label;
+      t.healthy += s === "Healthy" || s === "Serving" ? 1 : 0;
+      t.issues += s === "Degraded" || s === "Failed" ? 1 : 0;
+      t.delivered += c.queue?.delivered ?? 0;
+      t.backlog += (c.queue?.pending ?? 0) + (c.queue?.dead ?? 0);
+      return t;
+    },
+    { healthy: 0, issues: 0, delivered: 0, backlog: 0 }
+  );
+
+  const menuFor = (c: LiveConnector): MenuItem[] => {
+    const caps = types[c.connector_type]?.capabilities ?? [];
+    const items: MenuItem[] = [];
+    if (c.connector_type !== "taxii_server")
+      items.push({ label: "Test connection", icon: Stethoscope, onSelect: () => action.mutate({ c, path: "test", label: "Test" }) });
+    if (caps.includes("alerts")) {
+      items.push({ label: "Send recent detections", icon: Send, onSelect: () => action.mutate({ c, path: "send-recent-alerts", label: "Send" }) });
+      items.push({ label: "View deliveries", icon: Inbox, onSelect: () => setDeliveries(c) });
+    }
+    if (caps.includes("push_indicators"))
+      items.push({
+        label: "Push agent fingerprints",
+        icon: ArrowUpFromLine,
+        onSelect: () => action.mutate({ c, path: "push-indicators", label: "Push", body: { scope: "agent_catalog", tiers: ["T1", "T2"] } }),
+      });
+    if (caps.includes("pull_indicators"))
+      items.push({ label: "Pull indicators", icon: ArrowDownToLine, onSelect: () => action.mutate({ c, path: "pull-indicators", label: "Pull" }) });
+    if (c.connector_type === "taxii_server") items.push({ label: "Rotate credentials", icon: RotateCcw, onSelect: () => setConfirm({ kind: "rotate", c }) });
+    items.push({ label: "Edit", icon: Pencil, onSelect: () => setConfigure({ type: c.connector_type, existing: c }), separatorBefore: true });
+    items.push({ label: c.enabled ? "Pause" : "Resume", icon: c.enabled ? Pause : Play, onSelect: () => patch.mutate({ c, body: { enabled: !c.enabled } }) });
+    items.push({ label: "Delete", icon: Trash2, tone: "danger", onSelect: () => setConfirm({ kind: "delete", c }), separatorBefore: true });
+    return items;
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-3xl">
-          <h2 className="text-sm font-semibold">Live SIEM &amp; threat-intel connectors</h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            New SENTINEL alerts fan out to every enabled connector at or above its severity threshold — including the
-            offensive-agent attribution. Targets are SSRF-checked at save time and again after DNS resolution.
-          </p>
+    <div className="space-y-5">
+      {/* KPI strip */}
+      <Card className="grid grid-cols-2 divide-[var(--border-subtle)] sm:grid-cols-4 sm:divide-x">
+        {[
+          { label: "Connected", value: connectors.length },
+          { label: "Healthy", value: totals.healthy, color: totals.healthy ? "var(--ok)" : undefined },
+          { label: "Need attention", value: totals.issues, color: totals.issues ? "var(--heat-2)" : undefined },
+          { label: "Delivered / backlog", value: `${totals.delivered} / ${totals.backlog}`, color: totals.backlog ? "var(--heat-1)" : undefined },
+        ].map((k) => (
+          <div key={k.label} className="px-4 py-3">
+            <div className="text-[12px] text-[var(--text-muted)]">{k.label}</div>
+            <div className="tabular mt-0.5 text-[20px] font-semibold" style={{ color: k.color }}>
+              {listQ.isLoading ? "—" : k.value}
+            </div>
+          </div>
+        ))}
+      </Card>
+
+      {/* Connected */}
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+          <h2 className="text-[14px] font-semibold">Connected</h2>
+          <span className="text-[12px] text-[var(--text-muted)]">Refreshes every 20 s</span>
         </div>
-        {!creating && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" /> Add connector
-          </Button>
+        {listQ.error ? (
+          <ErrorState className="m-4" error={listQ.error} onRetry={() => listQ.refetch()} />
+        ) : listQ.isLoading ? (
+          <Skeleton className="m-4 h-24" />
+        ) : connectors.length === 0 ? (
+          <EmptyState icon={Plug} title="No integrations yet" className="m-4 border-0">
+            Pick one from the catalog below.
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] text-[12px] whitespace-nowrap text-[var(--text-muted)]">
+                  <th className="px-4 py-2 font-medium">Integration</th>
+                  <th className="hidden px-3 py-2 font-medium xl:table-cell">Destination</th>
+                  <th className="px-3 py-2 font-medium">Forwards</th>
+                  <th className="px-3 py-2 font-medium" title="Delivered, retrying, failed">Deliveries</th>
+                  <th className="hidden px-3 py-2 font-medium lg:table-cell">Last activity</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="w-10 px-2 py-2">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {connectors.map((c) => {
+                  const entry = CATALOG_BY_KEY[c.connector_type];
+                  const st = connectorState(c);
+                  const hasQueue = types[c.connector_type]?.capabilities.includes("alerts");
+                  return (
+                    <tr key={c.id} className="hover:bg-[var(--bg-elevated)]/40">
+                      <td className="px-4 py-2">
+                        <div className="flex items-center gap-2.5">
+                          <Mark code={entry?.mark ?? "??"} size="sm" />
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">{c.name}</div>
+                            <div className="text-[11.5px] text-[var(--text-muted)]">{entry?.name ?? c.connector_type}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hidden max-w-[240px] truncate px-3 py-2 font-mono text-[12px] text-[var(--text-muted)] xl:table-cell" title={destination(c)}>
+                        {destination(c)}
+                      </td>
+                      <td className="px-3 py-2">
+                        {c.forward_alerts ? (
+                          <Badge variant={severityVariant(c.min_severity)} className="capitalize">
+                            ≥ {c.min_severity}
+                          </Badge>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        {hasQueue ? (
+                          <button
+                            onClick={() => setDeliveries(c)}
+                            className="tabular flex cursor-pointer items-center gap-3 text-[12.5px] hover:underline"
+                            title={`${c.queue?.delivered ?? 0} delivered, ${c.queue?.pending ?? 0} retrying, ${c.queue?.dead ?? 0} failed`}
+                          >
+                            {([
+                              ["delivered", "var(--ok)"],
+                              ["pending", "var(--heat-1)"],
+                              ["dead", "var(--heat-2)"],
+                            ] as const).map(([k, color]) => (
+                              <span key={k} className={cn("flex items-center gap-1", !c.queue?.[k] && "text-[var(--text-muted)]")}>
+                                <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.queue?.[k] ? color : "var(--border-strong)" }} />
+                                {c.queue?.[k] ?? 0}
+                              </span>
+                            ))}
+                          </button>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="hidden px-3 py-2 whitespace-nowrap text-[var(--text-muted)] lg:table-cell" title={c.last_error || formatDateTime(c.last_dispatch_at)}>
+                        {c.last_dispatch_at ? timeAgo(c.last_dispatch_at) : "Never"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge variant={st.tone} title={c.last_error || undefined}>
+                          {st.label}
+                        </Badge>
+                      </td>
+                      <td className="px-2 py-2 text-right">
+                        <Menu items={menuFor(c)} label={`Actions for ${c.name}`} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </Card>
 
-      {credentials && (
-        <Card className="border-[color-mix(in_srgb,var(--heat-1)_40%,transparent)] p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <KeyRound className="h-4 w-4 text-[var(--heat-1)]" /> TAXII credentials — shown only once
-            </h3>
-            <Button size="sm" variant="ghost" onClick={() => setCredentials(null)} aria-label="Dismiss">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <CopyField label="Discovery URL" value={`${window.location.origin}/taxii2/`} />
-            <CopyField label="Username (tenant ID)" value={credentials.username} />
-            <CopyField label="Password" value={credentials.password} />
-          </div>
-          <p className="mt-2 text-[11px] text-[var(--text-muted)]">
-            HTTP Basic auth. Collections: <code>agent-signatures</code> and <code>tenant-indicators</code>.
-          </p>
-        </Card>
-      )}
+      {/* Catalog */}
+      <section>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-[14px] font-semibold">Add integration</h2>
+          <span className="text-[12px] text-[var(--text-muted)]">{CATALOG.length} available</span>
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {CATALOG.map((e) => {
+            const count = connectors.filter((c) => c.connector_type === e.key).length;
+            return (
+              <button
+                key={e.key}
+                onClick={() => (e.kind === "connector" ? setConfigure({ type: e.key }) : setAux(e.kind))}
+                disabled={e.kind === "connector" && !types[e.key]}
+                className="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-primary)] disabled:opacity-50"
+              >
+                <Mark code={e.mark} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-[13.5px] font-medium">{e.name}</span>
+                    {count > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ok)]" title={`${count} connected`} />}
+                  </span>
+                  <span className="block truncate text-[12px] text-[var(--text-muted)]">
+                    {e.blurb}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[12px] font-medium text-[var(--accent-primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  {e.kind === "connector" ? (count ? "Add" : "Connect") : "Open"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-      {creating && (
-        <CreateConnectorForm
+      {configure && (
+        <ConfigureModal
+          key={`${configure.type}-${configure.existing?.id ?? "new"}`}
+          onClose={() => setConfigure(null)}
           types={types}
-          onCancel={() => setCreating(false)}
-          onCreated={(c) => {
-            setCreating(false);
-            if (c.taxii) setCredentials({ username: c.taxii.username, password: c.taxii.password });
-            qc.invalidateQueries({ queryKey: ["live-connectors"] });
+          typeKey={configure.type}
+          existing={configure.existing}
+          onSaved={(c) => {
+            setConfigure(null);
+            if (c.taxii) setCreds({ username: c.taxii.username, password: c.taxii.password });
           }}
         />
       )}
-
-      {isLoading ? (
-        <p className="text-xs text-[var(--text-muted)]">Loading connectors…</p>
-      ) : ordered.length === 0 && !creating ? (
-        <Card className="flex flex-col items-center justify-center gap-2 p-8 text-center text-xs text-[var(--text-muted)]">
-          <Plug className="h-5 w-5" />
-          No live connectors yet.
-          <span className="max-w-md text-[11px]">
-            Connect Elastic, Splunk, Microsoft Sentinel, MISP or a TAXII collection — or expose DECOYNTRA's own TAXII
-            server so your SIEM can pull the offensive-agent catalog.
-          </span>
-          <Button size="sm" className="mt-2" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" /> Add connector
-          </Button>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {ordered.map((c) => (
-            <ConnectorCard key={c.id} connector={c} spec={types[c.connector_type]} onCredentials={setCredentials} />
-          ))}
-        </div>
-      )}
+      <DeliveriesModal connector={deliveries} onClose={() => setDeliveries(null)} />
+      <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
+      <WebhookModal open={aux === "webhook"} onClose={() => setAux(null)} />
+      <WazuhModal open={aux === "wazuh"} onClose={() => setAux(null)} />
+      <ConfirmDialog
+        open={confirm?.kind === "delete"}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => confirm && remove.mutate(confirm.c)}
+        busy={remove.isPending}
+        tone="danger"
+        title={`Delete ${confirm?.c.name ?? ""}?`}
+        confirmLabel="Delete"
+      >
+        Its stored secrets and delivery history are destroyed. Detections stop flowing to this destination.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm?.kind === "rotate"}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => confirm && rotate.mutate(confirm.c)}
+        busy={rotate.isPending}
+        title="Rotate TAXII credentials?"
+        confirmLabel="Rotate"
+      >
+        The current password stops working immediately. Update every client that pulls from this feed.
+      </ConfirmDialog>
     </div>
   );
 }

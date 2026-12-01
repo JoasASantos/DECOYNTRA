@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { AlertCircle, RotateCw } from "lucide-react";
@@ -110,7 +111,7 @@ export function Button({
     <button
       type={props.type ?? "button"}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-inner)] font-medium transition-[background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-inner)] font-medium transition-[background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         sizes[size],
         className
@@ -241,5 +242,375 @@ export function Stat({
       )}
       {hint && <div className="mt-1 text-[12.5px] text-[var(--text-muted)]">{hint}</div>}
     </Card>
+  );
+}
+
+/** Side sheet for create/edit flows. Esc and backdrop close it; focus moves into it on open. */
+export function Drawer({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  width = "max-w-md",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  width?: string;
+}) {
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus(), 0);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50" onMouseDown={onClose}>
+      <div className="absolute inset-0 bg-black/45" />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(e) => e.stopPropagation()}
+        className={cn(
+          "absolute inset-y-0 right-0 flex w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]",
+          width
+        )}
+        style={{ animation: "drawer-in 180ms ease-out" }}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+          <div>
+            <h2 className="text-[15px] font-semibold">{title}</h2>
+            {description && <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">{description}</p>}
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] px-5 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Segmented filter with counts, e.g. All 12 / Live 8 / Draft 3. */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: Array<{ value: T; label: string; count?: number }>;
+  label: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="inline-flex rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[13px] transition-colors",
+            value === o.value
+              ? "bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[0_1px_0_var(--border-subtle)]"
+              : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          )}
+        >
+          {o.label}
+          {o.count !== undefined && <span className="tabular text-[12px] text-[var(--text-muted)]">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function StatusDot({ tone, label }: { tone: "ok" | "idle" | "warn" | "off"; label: string }) {
+  const color = { ok: "var(--ok)", idle: "var(--text-muted)", warn: "var(--heat-1)", off: "var(--border-strong)" }[tone];
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[13px]">
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+      {label}
+    </span>
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-[13px] font-medium">{label}</span>
+      {children}
+      {hint && <span className="block text-[12.5px] text-[var(--text-muted)]">{hint}</span>}
+    </label>
+  );
+}
+
+/** Centered dialog: focus moves in on open and returns on close; Esc and backdrop dismiss it. */
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  size = "md",
+  tone = "default",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  children?: React.ReactNode;
+  footer?: React.ReactNode;
+  size?: "sm" | "md" | "lg";
+  tone?: "default" | "danger";
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab" && ref.current) {
+        // Keep keyboard focus inside the dialog.
+        const f = ref.current.querySelectorAll<HTMLElement>("button,input,select,textarea,a[href],[tabindex]:not([tabindex='-1'])");
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.setTimeout(() => {
+      const el = ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current?.querySelector<HTMLElement>("input,textarea,select,button");
+      el?.focus();
+    }, 0);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      prev?.focus?.();
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl" };
+  return (
+    <div className="fixed inset-0 z-[55] flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-[8vh]" onMouseDown={onClose}>
+      <div
+        ref={ref}
+        role={tone === "danger" ? "alertdialog" : "dialog"}
+        aria-modal="true"
+        aria-label={typeof title === "string" ? title : undefined}
+        onMouseDown={(e) => e.stopPropagation()}
+        className={cn(
+          "w-full rounded-[var(--radius-shell)] border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)]",
+          widths[size]
+        )}
+        style={{ animation: "toast-in 160ms ease-out" }}
+      >
+        <div className="flex items-start justify-between gap-3 px-5 pt-5">
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-semibold">{title}</h2>
+            {description && <div className="mt-1 text-[13.5px] text-[var(--text-muted)]">{description}</div>}
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="-mt-1 -mr-1 cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {children && <div className="px-5 pt-4 pb-1">{children}</div>}
+        {footer && <div className="mt-4 flex justify-end gap-2 border-t border-[var(--border-subtle)] px-5 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Confirmation for consequential actions. The confirm button repeats the action's verb. */
+export function ConfirmDialog({
+  open,
+  onClose,
+  onConfirm,
+  title,
+  children,
+  confirmLabel,
+  tone = "default",
+  busy,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  children?: React.ReactNode;
+  confirmLabel: string;
+  tone?: "default" | "danger";
+  busy?: boolean;
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      size="sm"
+      tone={tone}
+      description={children}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} data-autofocus>
+            Cancel
+          </Button>
+          <Button
+            onClick={onConfirm}
+            disabled={busy}
+            className={tone === "danger" ? "bg-[var(--heat-2)] text-white hover:brightness-110" : undefined}
+          >
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+export interface MenuItem {
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  onSelect: () => void;
+  tone?: "default" | "danger";
+  disabled?: boolean;
+  separatorBefore?: boolean;
+}
+
+/** Row-action menu (⋯). Rendered in a portal so table overflow never clips it; flips up near the viewport bottom. */
+export function Menu({ items, label = "More actions" }: { items: MenuItem[]; label?: string }) {
+  const [pos, setPos] = React.useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const btnRef = React.useRef<HTMLButtonElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  const open = pos !== null;
+  const close = React.useCallback(() => setPos(null), []);
+
+  const toggle = () => {
+    if (open) return close();
+    const r = btnRef.current!.getBoundingClientRect();
+    const estimated = items.length * 32 + 16;
+    const up = r.bottom + estimated > window.innerHeight - 8;
+    setPos({ right: window.innerWidth - r.right, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
+  };
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !btnRef.current?.contains(t)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        close();
+        btnRef.current?.focus();
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const els = [...(menuRef.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])") ?? [])];
+        const i = els.indexOf(document.activeElement as HTMLElement);
+        els[(i + (e.key === "ArrowDown" ? 1 : -1) + els.length) % els.length]?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    window.setTimeout(() => menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus(), 0);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, close]);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={toggle}
+        className={cn(
+          "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]",
+          open && "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+        )}
+      >
+        <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+          <circle cx="3.5" cy="8" r="1.3" fill="currentColor" />
+          <circle cx="8" cy="8" r="1.3" fill="currentColor" />
+          <circle cx="12.5" cy="8" r="1.3" fill="currentColor" />
+        </svg>
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={label}
+            style={{ position: "fixed", top: pos.top, bottom: pos.bottom, right: pos.right }}
+            className="z-[70] min-w-[210px] rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.55)]"
+          >
+            {items.map((it) => (
+              <React.Fragment key={it.label}>
+                {it.separatorBefore && <div className="my-1 border-t border-[var(--border-subtle)]" />}
+                <button
+                  role="menuitem"
+                  disabled={it.disabled}
+                  onClick={() => {
+                    close();
+                    it.onSelect();
+                  }}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] focus:bg-[var(--bg-elevated)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+                    it.tone === "danger" ? "text-[var(--heat-2)] hover:bg-[var(--heat-soft)]" : "hover:bg-[var(--bg-elevated)]"
+                  )}
+                >
+                  {it.icon && <it.icon className="h-3.5 w-3.5" />}
+                  {it.label}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>,
+          document.body
+        )}
+    </>
   );
 }

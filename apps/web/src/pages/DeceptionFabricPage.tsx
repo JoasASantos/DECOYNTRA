@@ -1,300 +1,403 @@
-import React, { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Layers, Play, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Layers, Lightbulb, Play, Plus, Radio, RotateCcw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { timeAgo } from "../lib/time";
+import { toast } from "../lib/toast";
 import type { DeceptionAsset, DeceptionCampaign, DeceptionTemplate } from "../types";
-import { Badge, Button, Card, Input, Select } from "../components/ui/primitives";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  ConfirmDialog,
+  Drawer,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Segmented,
+  Select,
+  Skeleton,
+  StatusDot,
+  cn,
+} from "../components/ui/primitives";
 
-export function DeceptionFabricPage() {
-  const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [name, setName] = useState("Aethelgard Finance Portal Lure");
-  const [templateId, setTemplateId] = useState("tpl-http-corp-portal");
+type Lifecycle = "all" | "deployed" | "draft" | "retired";
+type Recommendation = { action_type: string; title: string; rationale: string; target_template_id: string; confidence: number };
+
+const INVALIDATE = ["mirage-assets", "command-center", "telemetry-events", "sentinel-alerts"];
+
+function lifecycleDot(a: DeceptionAsset) {
+  if (a.lifecycle_status === "deployed") return <StatusDot tone="ok" label="Live" />;
+  if (a.lifecycle_status === "retired") return <StatusDot tone="off" label="Retired" />;
+  return <StatusDot tone="idle" label="Draft" />;
+}
+
+function NewLureDrawer({
+  open,
+  onClose,
+  templates,
+  campaigns,
+  initialTemplate,
+}: {
+  open: boolean;
+  onClose: () => void;
+  templates: DeceptionTemplate[];
+  campaigns: DeceptionCampaign[];
+  initialTemplate?: string;
+}) {
+  const qc = useQueryClient();
+  const [templateId, setTemplateId] = useState(initialTemplate ?? "");
+  const [name, setName] = useState("");
   const [campaignId, setCampaignId] = useState("");
-  const [riskContext, setRiskContext] = useState("Detects unauthorized lateral recon against internal SSO");
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [riskContext, setRiskContext] = useState("");
+  const [deployNow, setDeployNow] = useState(true);
+  const selected = templates.find((t) => t.template_id === (templateId || templates[0]?.template_id));
 
-  const { data: templates = [] } = useQuery({
-    queryKey: ["mirage-templates"],
-    queryFn: () => apiFetch<DeceptionTemplate[]>("/mirage/templates"),
-  });
-
-  const { data: campaigns = [] } = useQuery({
-    queryKey: ["mirage-campaigns"],
-    queryFn: () => apiFetch<DeceptionCampaign[]>("/mirage/campaigns"),
-  });
-
-  const { data: assets = [] } = useQuery({
-    queryKey: ["mirage-assets"],
-    queryFn: () => apiFetch<DeceptionAsset[]>("/mirage/assets"),
-  });
-
-  const { data: recommendations = [] } = useQuery({
-    queryKey: ["mirage-recommendations"],
-    queryFn: () =>
-      apiFetch<Array<{ action_type: string; title: string; rationale: string; target_template_id: string; confidence: number }>>(
-        "/mirage/recommendations"
-      ),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      apiFetch<DeceptionAsset>("/mirage/assets", {
+  const create = useMutation({
+    mutationFn: async () => {
+      const asset = await apiFetch<DeceptionAsset>("/mirage/assets", {
         method: "POST",
         body: JSON.stringify({
-          name,
-          template_id: templateId,
+          name: name || selected?.name,
+          template_id: selected?.template_id,
           campaign_id: campaignId || null,
-          risk_context: riskContext,
+          risk_context: riskContext || "Internal perimeter lure",
         }),
-      }),
-    onSuccess: (created) => {
-      setFeedback(`Provisioned synthetic asset '${created.name}' at ${created.endpoint_path}`);
-      queryClient.invalidateQueries({ queryKey: ["mirage-assets"] });
-      queryClient.invalidateQueries({ queryKey: ["command-center"] });
+      });
+      if (deployNow) await apiFetch(`/mirage/assets/${asset.id}/deploy`, { method: "POST" });
+      return asset;
     },
-    onError: (e: Error) => setFeedback(e.message),
-  });
-
-  const deployMutation = useMutation({
-    mutationFn: (assetId: string) => apiFetch<DeceptionAsset>(`/mirage/assets/${assetId}/deploy`, { method: "POST" }),
-    onSuccess: (updated) => {
-      setFeedback(`Deployed '${updated.name}' (v${updated.config_version}) to isolated deception runtime.`);
-      queryClient.invalidateQueries({ queryKey: ["mirage-assets"] });
-      queryClient.invalidateQueries({ queryKey: ["command-center"] });
+    meta: { errorMessage: "Couldn't create the lure" },
+    onSuccess: (asset) => {
+      toast.success(deployNow ? `Deployed ${asset.name}` : `Created ${asset.name} as a draft`);
+      INVALIDATE.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      onClose();
+      setName("");
+      setRiskContext("");
     },
-  });
-
-  const retireMutation = useMutation({
-    mutationFn: (assetId: string) => apiFetch<DeceptionAsset>(`/mirage/assets/${assetId}/retire`, { method: "POST" }),
-    onSuccess: (updated) => {
-      setFeedback(`Retired '${updated.name}'.`);
-      queryClient.invalidateQueries({ queryKey: ["mirage-assets"] });
-      queryClient.invalidateQueries({ queryKey: ["command-center"] });
-    },
-  });
-
-  const rollbackMutation = useMutation({
-    mutationFn: (assetId: string) => apiFetch<DeceptionAsset>(`/mirage/assets/${assetId}/rollback`, { method: "POST" }),
-    onSuccess: (updated) => {
-      setFeedback(`Rolled back '${updated.name}' to configuration v${updated.config_version}.`);
-      queryClient.invalidateQueries({ queryKey: ["mirage-assets"] });
-    },
-    onError: (e: Error) => setFeedback(e.message),
-  });
-
-  const probeMutation = useMutation({
-    mutationFn: (assetId: string) =>
-      apiFetch<{ event_id: string; alert_id: string | null }>(`/mirage/assets/${assetId}/benign-probe`, {
-        method: "POST",
-      }),
-    onSuccess: (res) => {
-      setFeedback(`Benign synthetic probe captured (Event ${res.event_id}). Check Command Center & Adversary Intelligence.`);
-      queryClient.invalidateQueries({ queryKey: ["mirage-assets"] });
-      queryClient.invalidateQueries({ queryKey: ["telemetry-events"] });
-      queryClient.invalidateQueries({ queryKey: ["sentinel-alerts"] });
-      queryClient.invalidateQueries({ queryKey: ["command-center"] });
-    },
-    onError: (e: Error) => setFeedback(e.message),
-  });
-
-  const filteredAssets = assets.filter((a) => {
-    const matchesSearch =
-      a.name.toLowerCase().includes(search.toLowerCase()) ||
-      a.endpoint_path.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || a.lifecycle_status === statusFilter;
-    return matchesSearch && matchesStatus;
   });
 
   return (
-    <div className="space-y-6">
-      {feedback && (
-        <div className="flex items-center justify-between rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] px-4 py-2.5 text-xs">
-          <span>{feedback}</span>
-          <button onClick={() => setFeedback(null)} className="font-semibold cursor-pointer">
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Deployment Wizard */}
-      <Card className="p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold">MIRAGE Deployment Wizard</h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Provision isolated synthetic services using bounded, credential-free templates.
-            </p>
-          </div>
-          <Badge variant="accent">Isolated Runtime · Deny-All Egress</Badge>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            createMutation.mutate();
-          }}
-          className="grid grid-cols-1 gap-3 md:grid-cols-5"
-        >
-          <div className="md:col-span-1">
-            <label className="mb-1 block text-[11px] text-[var(--text-muted)]">Asset Name</label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
-          </div>
-          <div className="md:col-span-1">
-            <label className="mb-1 block text-[11px] text-[var(--text-muted)]">Template</label>
-            <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-              {templates.map((t) => (
-                <option key={t.template_id} value={t.template_id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="md:col-span-1">
-            <label className="mb-1 block text-[11px] text-[var(--text-muted)]">Campaign (Optional)</label>
-            <Select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-              <option value="">Unassigned</option>
-              {campaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div className="md:col-span-1">
-            <label className="mb-1 block text-[11px] text-[var(--text-muted)]">Risk Context</label>
-            <Input value={riskContext} onChange={(e) => setRiskContext(e.target.value)} />
-          </div>
-          <div className="flex items-end">
-            <Button type="submit" disabled={createMutation.isPending} className="w-full">
-              <Plus className="h-4 w-4" /> Provision Asset
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      {/* Asset Inventory */}
-      <Card className="p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[var(--accent-primary)]" />
-            <h2 className="text-sm font-semibold">Deception Asset Inventory ({filteredAssets.length})</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <Input
-              placeholder="Filter assets or paths..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-52"
-            />
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-36">
-              <option value="all">All states</option>
-              <option value="draft">Draft</option>
-              <option value="deployed">Deployed</option>
-              <option value="retired">Retired</option>
-            </Select>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                <th className="pb-2.5 font-medium">Asset</th>
-                <th className="pb-2.5 font-medium">Category</th>
-                <th className="pb-2.5 font-medium">Endpoint</th>
-                <th className="pb-2.5 font-medium">Status</th>
-                <th className="pb-2.5 font-medium">Isolation</th>
-                <th className="pb-2.5 font-medium">Hits</th>
-                <th className="pb-2.5 font-medium text-right">Lifecycle Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {filteredAssets.map((a) => (
-                <tr key={a.id} className="hover:bg-[var(--bg-elevated)]/40">
-                  <td className="py-3 pr-3">
-                    <div className="font-medium">{a.name}</div>
-                    <div className="font-mono text-[11px] text-[var(--text-muted)]">v{a.config_version} · {a.template_id}</div>
-                  </td>
-                  <td className="py-3 pr-3">
-                    <Badge variant="neutral">{a.asset_type}</Badge>
-                  </td>
-                  <td className="py-3 pr-3 font-mono text-[11px]">{a.endpoint_path}</td>
-                  <td className="py-3 pr-3">
-                    <Badge
-                      variant={
-                        a.lifecycle_status === "deployed"
-                          ? "success"
-                          : a.lifecycle_status === "retired"
-                            ? "neutral"
-                            : "warning"
-                      }
-                    >
-                      {a.lifecycle_status}
-                    </Badge>
-                  </td>
-                  <td className="py-3 pr-3">
-                    <span className="inline-flex items-center gap-1 text-[var(--ok)]">
-                      <ShieldCheck className="h-3.5 w-3.5" /> {a.isolation_status}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-3 font-mono font-semibold">{a.interaction_count}</td>
-                  <td className="py-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      {a.lifecycle_status !== "deployed" && (
-                        <Button size="sm" onClick={() => deployMutation.mutate(a.id)}>
-                          <Play className="h-3 w-3" /> Deploy
-                        </Button>
-                      )}
-                      {a.lifecycle_status === "deployed" && (
-                        <>
-                          <Button size="sm" variant="secondary" onClick={() => probeMutation.mutate(a.id)}>
-                            <RefreshCw className="h-3 w-3" /> Benign Test Probe
-                          </Button>
-                          {a.config_version > 1 && (
-                            <Button size="sm" variant="secondary" onClick={() => rollbackMutation.mutate(a.id)}>
-                              Rollback v{a.config_version - 1}
-                            </Button>
-                          )}
-                          <Button size="sm" variant="danger" onClick={() => retireMutation.mutate(a.id)}>
-                            <Trash2 className="h-3 w-3" /> Retire
-                          </Button>
-                        </>
-                      )}
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title="New lure"
+      description="A synthetic service that runs isolated, holds no real credentials and reports every touch."
+      width="max-w-lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => create.mutate()} disabled={create.isPending || !selected}>
+            {create.isPending ? "Creating…" : deployNow ? "Create and deploy" : "Create draft"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div>
+          <div className="mb-2 text-[13px] font-medium">Template</div>
+          <div className="grid gap-2" role="radiogroup" aria-label="Template">
+            {templates.map((t) => {
+              const active = selected?.template_id === t.template_id;
+              return (
+                <button
+                  key={t.template_id}
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTemplateId(t.template_id)}
+                  className={cn(
+                    "cursor-pointer rounded-[var(--radius-inner)] border p-3 text-left transition-colors",
+                    active
+                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
+                      : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-medium">{t.name}</span>
+                    <Badge>{t.category}</Badge>
+                  </div>
+                  <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">{t.description}</p>
+                  {t.mitre_lures.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {t.mitre_lures.slice(0, 5).map((m) => (
+                        <span key={m} className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {m}
+                        </span>
+                      ))}
                     </div>
-                  </td>
-                </tr>
-              ))}
-              {filteredAssets.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">
-                    No deception assets match your filter. Provision one above to start the vertical slice.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </Card>
+        <Field label="Name" hint="What analysts will see in alerts.">
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={selected?.name} />
+        </Field>
+        <Field label="Campaign" hint="Optional. Groups lures around one detection objective.">
+          <Select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
+            <option value="">No campaign</option>
+            {campaigns.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="What should this lure catch?" hint="Shown to analysts as context on every detection.">
+          <Input
+            value={riskContext}
+            onChange={(e) => setRiskContext(e.target.value)}
+            placeholder="e.g. Lateral recon against internal SSO"
+          />
+        </Field>
+        <label className="flex items-center gap-2 text-[13.5px]">
+          <input type="checkbox" checked={deployNow} onChange={(e) => setDeployNow(e.target.checked)} />
+          Deploy to the isolated runtime right away
+        </label>
+      </div>
+    </Drawer>
+  );
+}
 
-      {/* Adaptive Recommendations */}
-      {recommendations.length > 0 && (
-        <Card className="p-5">
-          <h2 className="mb-3 text-sm font-semibold">MIRAGE Adaptive Deception Recommendations</h2>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {recommendations.map((rec, i) => (
-              <div key={i} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">{rec.title}</span>
-                  <Badge variant="accent">{Math.round(rec.confidence * 100)}% conf</Badge>
-                </div>
-                <p className="mt-1 text-[var(--text-muted)]">{rec.rationale}</p>
-              </div>
+export function DeceptionFabricPage() {
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Lifecycle>("all");
+  const [drawer, setDrawer] = useState<{ open: boolean; template?: string }>({ open: false });
+  const [retiring, setRetiring] = useState<DeceptionAsset | null>(null);
+
+  const templatesQ = useQuery({ queryKey: ["mirage-templates"], queryFn: () => apiFetch<DeceptionTemplate[]>("/mirage/templates"), staleTime: Infinity });
+  const campaignsQ = useQuery({ queryKey: ["mirage-campaigns"], queryFn: () => apiFetch<DeceptionCampaign[]>("/mirage/campaigns") });
+  const assetsQ = useQuery({ queryKey: ["mirage-assets"], queryFn: () => apiFetch<DeceptionAsset[]>("/mirage/assets") });
+  const recsQ = useQuery({ queryKey: ["mirage-recommendations"], queryFn: () => apiFetch<Recommendation[]>("/mirage/recommendations") });
+
+  const assets = assetsQ.data ?? [];
+  const templateName = (id: string) => templatesQ.data?.find((t) => t.template_id === id)?.name ?? id;
+  const campaignName = (id: string | null) => (id ? campaignsQ.data?.find((c) => c.id === id)?.name : null);
+
+  const counts = useMemo(
+    () => ({
+      all: assets.length,
+      deployed: assets.filter((a) => a.lifecycle_status === "deployed").length,
+      draft: assets.filter((a) => a.lifecycle_status === "draft").length,
+      retired: assets.filter((a) => a.lifecycle_status === "retired").length,
+    }),
+    [assets]
+  );
+  const maxHits = Math.max(1, ...assets.map((a) => a.interaction_count));
+  const visible = assets
+    .filter((a) => filter === "all" || a.lifecycle_status === filter)
+    .filter((a) => {
+      const q = search.toLowerCase();
+      return !q || a.name.toLowerCase().includes(q) || a.endpoint_path.toLowerCase().includes(q);
+    })
+    .sort((a, b) => b.interaction_count - a.interaction_count);
+
+  const lifecycle = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "deploy" | "retire" | "rollback" | "benign-probe"; name: string }) =>
+      apiFetch(`/mirage/assets/${id}/${action}`, { method: "POST" }),
+    meta: { errorMessage: "That lifecycle action failed" },
+    onSuccess: (_r, v) => {
+      const verb = { deploy: "Deployed", retire: "Retired", rollback: "Rolled back", "benign-probe": "Sent a test probe to" }[v.action];
+      toast.success(`${verb} ${v.name}`);
+      INVALIDATE.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+
+  return (
+    <div className="space-y-5">
+      <Card className="p-5">
+        <CardHeader
+          title="Lures"
+          description="Synthetic services in an isolated runtime with no outbound network and no real secrets. Anything that touches one is hostile."
+          actions={
+            <Button onClick={() => setDrawer({ open: true })}>
+              <Plus className="h-4 w-4" /> New lure
+            </Button>
+          }
+        />
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <Segmented
+            label="Filter lures by state"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: counts.all },
+              { value: "deployed", label: "Live", count: counts.deployed },
+              { value: "draft", label: "Draft", count: counts.draft },
+              { value: "retired", label: "Retired", count: counts.retired },
+            ]}
+          />
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or path" className="pl-8" />
+          </div>
+        </div>
+
+        {assetsQ.error ? (
+          <ErrorState error={assetsQ.error} onRetry={() => assetsQ.refetch()} />
+        ) : assetsQ.isLoading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-14" />
             ))}
           </div>
+        ) : assets.length === 0 ? (
+          <EmptyState
+            icon={Layers}
+            title="No lures yet"
+            action={
+              <Button onClick={() => setDrawer({ open: true })}>
+                <Plus className="h-4 w-4" /> Create your first lure
+              </Button>
+            }
+          >
+            Pick a template such as a fake admin portal or cloud metadata endpoint, deploy it, and every touch becomes a detection.
+          </EmptyState>
+        ) : visible.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">No lures match this filter.</p>
+        ) : (
+          <div className="-mx-5 overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-[13px]">
+              <thead>
+                <tr className="border-y border-[var(--border-subtle)] text-[12.5px] whitespace-nowrap text-[var(--text-muted)]">
+                  <th className="px-5 py-2 font-medium">Lure</th>
+                  <th className="px-3 py-2 font-medium">State</th>
+                  <th className="w-44 px-3 py-2 font-medium">Touches</th>
+                  <th className="px-3 py-2 font-medium">Last touched</th>
+                  <th className="px-5 py-2 text-right font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {visible.map((a) => (
+                  <tr key={a.id} className="group hover:bg-[var(--bg-elevated)]/40">
+                    <td className="px-5 py-3">
+                      <div className="font-medium">{a.name}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-[var(--text-muted)]">
+                        <span className="font-mono">{a.endpoint_path}</span>
+                        <span>{templateName(a.template_id)}</span>
+                        {campaignName(a.campaign_id) && <span>in {campaignName(a.campaign_id)}</span>}
+                        {a.config_version > 1 && <span>v{a.config_version}</span>}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <div>{lifecycleDot(a)}</div>
+                      {a.lifecycle_status === "deployed" && (
+                        <div className="mt-0.5 inline-flex items-center gap-1 text-[12px] text-[var(--text-muted)]" title={`Isolation ${a.isolation_status}`}>
+                          <ShieldCheck className="h-3 w-3 text-[var(--ok)]" /> isolated
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className={cn("tabular w-8 text-right font-semibold", a.interaction_count === 0 && "text-[var(--text-muted)]")}>
+                          {a.interaction_count}
+                        </span>
+                        <div className="h-1.5 flex-1 rounded-full bg-[var(--bg-elevated)]">
+                          {a.interaction_count > 0 && (
+                            <div className="heat-gradient h-1.5 rounded-full" style={{ width: `${(a.interaction_count / maxHits) * 100}%` }} />
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-[var(--text-muted)]">{a.last_interaction_at ? timeAgo(a.last_interaction_at) : "Never"}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        {a.lifecycle_status !== "deployed" ? (
+                          <Button size="sm" variant="secondary" onClick={() => lifecycle.mutate({ id: a.id, action: "deploy", name: a.name })}>
+                            <Play className="h-3.5 w-3.5" /> Deploy
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Send a harmless request to confirm the lure reports telemetry"
+                              onClick={() => lifecycle.mutate({ id: a.id, action: "benign-probe", name: a.name })}
+                            >
+                              <Radio className="h-3.5 w-3.5" /> Test
+                            </Button>
+                            {a.config_version > 1 && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title={`Restore configuration v${a.config_version - 1}`}
+                                onClick={() => lifecycle.mutate({ id: a.id, action: "rollback", name: a.name })}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" /> Roll back
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Retire ${a.name}`}
+                              title="Retire: stop serving this lure"
+                              onClick={() => setRetiring(a)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {(recsQ.data?.length ?? 0) > 0 && (
+        <Card className="p-5">
+          <CardHeader title="Suggested lures" description="Based on what adversaries have been probing in your fabric." />
+          <ul className="grid gap-3 md:grid-cols-2">
+            {recsQ.data!.map((rec, i) => (
+              <li key={i} className="flex gap-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-3">
+                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13.5px] font-medium">{rec.title}</div>
+                  <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">{rec.rationale}</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setDrawer({ open: true, template: rec.target_template_id })}>
+                      {rec.action_type.includes("rotate") ? "Deploy a fresh variant" : "Use this template"}
+                    </Button>
+                    <span className="text-[12px] text-[var(--text-muted)]">{Math.round(rec.confidence * 100)}% confidence</span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
+
+      <ConfirmDialog
+        open={!!retiring}
+        onClose={() => setRetiring(null)}
+        busy={lifecycle.isPending}
+        tone="danger"
+        title={`Retire ${retiring?.name ?? ""}?`}
+        confirmLabel="Retire"
+        onConfirm={() => {
+          if (retiring) lifecycle.mutate({ id: retiring.id, action: "retire", name: retiring.name }, { onSettled: () => setRetiring(null) });
+        }}
+      >
+        It stops serving immediately. Past detections and telemetry are kept.
+      </ConfirmDialog>
+
+      <NewLureDrawer
+        key={drawer.template ?? "new"}
+        open={drawer.open}
+        onClose={() => setDrawer({ open: false })}
+        templates={templatesQ.data ?? []}
+        campaigns={campaignsQ.data ?? []}
+        initialTemplate={drawer.template}
+      />
     </div>
   );
 }
