@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Layers, Lightbulb, Play, Plus, Radio, RotateCcw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { Crosshair, Layers, Lightbulb, Play, Plus, Radio, RotateCcw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
-import type { DeceptionAsset, DeceptionCampaign, DeceptionTemplate } from "../types";
+import type { CounterAgentConfig, DeceptionAsset, DeceptionCampaign, DeceptionTemplate } from "../types";
 import {
   Badge,
   Button,
@@ -16,6 +16,7 @@ import {
   ErrorState,
   Field,
   Input,
+  Modal,
   Segmented,
   Select,
   Skeleton,
@@ -32,6 +33,95 @@ function lifecycleDot(a: DeceptionAsset) {
   if (a.lifecycle_status === "deployed") return <StatusDot tone="ok" label="Live" />;
   if (a.lifecycle_status === "retired") return <StatusDot tone="off" label="Retired" />;
   return <StatusDot tone="idle" label="Draft" />;
+}
+
+const DEFAULT_CA: CounterAgentConfig = {
+  mode: "engage", trigger_tier: "T1", tarpit: true, tarpit_base_ms: 600, tarpit_max_ms: 6000, maze: true, canaries: true,
+};
+
+function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [cfg, setCfg] = useState<CounterAgentConfig>({ ...DEFAULT_CA, ...(asset.counter_agent ?? {}) });
+  const save = useMutation({
+    mutationFn: () => apiFetch(`/mirage/assets/${asset.id}/counter-agent`, { method: "PUT", body: JSON.stringify(cfg) }),
+    meta: { successMessage: "Counter-agent settings saved", errorMessage: "Couldn't save counter-agent settings" },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["mirage-assets"] });
+      onClose();
+    },
+  });
+  const engage = cfg.mode === "engage";
+  const toggle = (k: "tarpit" | "maze" | "canaries", label: string, hint: string) => (
+    <label className={cn("flex items-start gap-2.5 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-3", !engage && "opacity-50")}>
+      <input type="checkbox" className="mt-0.5" checked={cfg[k]} disabled={!engage} onChange={(e) => setCfg({ ...cfg, [k]: e.target.checked })} />
+      <span>
+        <span className="block text-[13px] font-medium">{label}</span>
+        <span className="block text-[12px] text-[var(--text-muted)]">{hint}</span>
+      </span>
+    </label>
+  );
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="md"
+      title={`Counter-agent: ${asset.name}`}
+      description="What this lure does once it recognises an offensive AI agent. Only synthetic responses change."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Segmented
+          label="Mode"
+          value={cfg.mode}
+          onChange={(mode) => setCfg({ ...cfg, mode })}
+          options={[
+            { value: "engage", label: "Engage agents" },
+            { value: "observe", label: "Observe only" },
+          ]}
+        />
+        <label className={cn("flex items-center justify-between gap-3 text-[13px]", !engage && "opacity-50")}>
+          <span>Engage when the fingerprint is at least</span>
+          <Select
+            value={cfg.trigger_tier}
+            disabled={!engage}
+            onChange={(e) => setCfg({ ...cfg, trigger_tier: e.target.value as "T1" | "T2" })}
+            className="h-8 w-40"
+          >
+            <option value="T1">T1 (framework)</option>
+            <option value="T2">T2 (technique)</option>
+          </Select>
+        </label>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {toggle("tarpit", "Tarpit", "Slow every response to burn the agent's time.")}
+          {toggle("maze", "Maze", "Unknown paths lead to endless synthetic APIs.")}
+          {toggle("canaries", "Canaries", "Plant session-unique keys that expose reuse.")}
+        </div>
+        {engage && cfg.tarpit && (
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1">
+              <span className="text-[12.5px] text-[var(--text-muted)]">First delay (ms)</span>
+              <Input type="number" min={0} max={3000} step={100} value={cfg.tarpit_base_ms}
+                onChange={(e) => setCfg({ ...cfg, tarpit_base_ms: Math.min(3000, Math.max(0, Number(e.target.value))) })} />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[12.5px] text-[var(--text-muted)]">Maximum delay (ms)</span>
+              <Input type="number" min={0} max={15000} step={500} value={cfg.tarpit_max_ms}
+                onChange={(e) => setCfg({ ...cfg, tarpit_max_ms: Math.min(15000, Math.max(0, Number(e.target.value))) })} />
+            </label>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
 }
 
 function NewLureDrawer({
@@ -53,6 +143,7 @@ function NewLureDrawer({
   const [campaignId, setCampaignId] = useState("");
   const [riskContext, setRiskContext] = useState("");
   const [deployNow, setDeployNow] = useState(true);
+  const [engageAgents, setEngageAgents] = useState(true);
   const selected = templates.find((t) => t.template_id === (templateId || templates[0]?.template_id));
 
   const create = useMutation({
@@ -64,6 +155,7 @@ function NewLureDrawer({
           template_id: selected?.template_id,
           campaign_id: campaignId || null,
           risk_context: riskContext || "Internal perimeter lure",
+          counter_agent: { ...DEFAULT_CA, mode: engageAgents ? "engage" : "observe" },
         }),
       });
       if (deployNow) await apiFetch(`/mirage/assets/${asset.id}/deploy`, { method: "POST" });
@@ -156,6 +248,10 @@ function NewLureDrawer({
           />
         </Field>
         <label className="flex items-center gap-2 text-[13.5px]">
+          <input type="checkbox" checked={engageAgents} onChange={(e) => setEngageAgents(e.target.checked)} />
+          Trap recognised AI agents (tarpit, maze, canaries)
+        </label>
+        <label className="flex items-center gap-2 text-[13.5px]">
           <input type="checkbox" checked={deployNow} onChange={(e) => setDeployNow(e.target.checked)} />
           Deploy to the isolated runtime right away
         </label>
@@ -170,6 +266,7 @@ export function DeceptionFabricPage() {
   const [filter, setFilter] = useState<Lifecycle>("all");
   const [drawer, setDrawer] = useState<{ open: boolean; template?: string }>({ open: false });
   const [retiring, setRetiring] = useState<DeceptionAsset | null>(null);
+  const [tuning, setTuning] = useState<DeceptionAsset | null>(null);
 
   const templatesQ = useQuery({ queryKey: ["mirage-templates"], queryFn: () => apiFetch<DeceptionTemplate[]>("/mirage/templates"), staleTime: Infinity });
   const campaignsQ = useQuery({ queryKey: ["mirage-campaigns"], queryFn: () => apiFetch<DeceptionCampaign[]>("/mirage/campaigns") });
@@ -268,6 +365,7 @@ export function DeceptionFabricPage() {
                 <tr className="border-y border-[var(--border-subtle)] text-[12.5px] whitespace-nowrap text-[var(--text-muted)]">
                   <th className="px-5 py-2 font-medium">Lure</th>
                   <th className="px-3 py-2 font-medium">State</th>
+                  <th className="px-3 py-2 font-medium">Counter-agent</th>
                   <th className="w-44 px-3 py-2 font-medium">Touches</th>
                   <th className="px-3 py-2 font-medium">Last touched</th>
                   <th className="px-5 py-2 text-right font-medium">Actions</th>
@@ -292,6 +390,21 @@ export function DeceptionFabricPage() {
                           <ShieldCheck className="h-3 w-3 text-[var(--ok)]" /> isolated
                         </div>
                       )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <button
+                        onClick={() => setTuning(a)}
+                        className="cursor-pointer rounded-[var(--radius-chip)] hover:opacity-80"
+                        title="Change how this lure answers AI agents"
+                      >
+                        {a.counter_agent?.mode === "observe" ? (
+                          <Badge>Observe</Badge>
+                        ) : (
+                          <Badge variant="critical">
+                            <Crosshair className="h-3 w-3" /> Engage {a.counter_agent?.trigger_tier ?? "T1"}
+                          </Badge>
+                        )}
+                      </button>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
@@ -376,6 +489,7 @@ export function DeceptionFabricPage() {
         </Card>
       )}
 
+      {tuning && <CounterAgentModal asset={tuning} onClose={() => setTuning(null)} />}
       <ConfirmDialog
         open={!!retiring}
         onClose={() => setRetiring(null)}

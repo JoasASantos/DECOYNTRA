@@ -7,6 +7,8 @@ and emits validated DeceptionEvent payloads to the Control Plane ingestion endpo
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import hmac
 import os
 from collections.abc import Awaitable, Callable
@@ -15,6 +17,16 @@ from uuid import uuid4
 
 import httpx
 from agent_signatures import RequestContext, attribute, default_catalog
+from counter_agent import (
+    CounterAgentPolicy,
+    Engagement,
+    SessionMemory,
+    find_canaries,
+    maze_page,
+    plant_canary,
+    should_engage,
+    tarpit_delay_ms,
+)
 from deception_sdk import BUILTIN_TEMPLATES
 from event_schema import DeceptionEvent, EventCategory, Severity, redact_mapping
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -26,6 +38,11 @@ SENSOR_ID = os.getenv("SENSOR_ID", "runtime-edge-01")
 CONTROL_PLANE_INGEST_URL = os.getenv("CONTROL_PLANE_INGEST_URL", "http://localhost:8000/api/v1/ingest/events")
 SENSOR_SHARED_SECRET = os.getenv("SENSOR_SHARED_SECRET", "dev-sensor-shared-secret-change-me")
 CONTROLLER_TOKEN = os.getenv("CONTROLLER_TOKEN", "dev-controller-token-change-me")
+# Key for deterministic per-session canaries. Derived from the sensor secret unless set explicitly.
+CANARY_SECRET = os.getenv("CANARY_SECRET") or hashlib.sha256(f"canary:{SENSOR_SHARED_SECRET}".encode()).hexdigest()
+# Tests set this to 0 so tarpit delays are computed and reported but not actually slept.
+TARPIT_SLEEP_SCALE = float(os.getenv("TARPIT_SLEEP_SCALE", "1.0"))
+ENGAGEMENTS = Counter("decoyntra_runtime_counter_agent_total", "Counter-agent tactics applied", ["tactic"])
 
 RUNTIME_HITS = Counter("decoyntra_runtime_hits_total", "Total synthetic decoy interactions", ["template_id"])
 
@@ -38,12 +55,14 @@ class DeployedAssetRoute(BaseModel):
     campaign_id: str | None = None
     config_version: int = 1
     routes: dict[str, dict[str, Any]] = {}
+    counter_agent: dict[str, Any] = {}
 
 
 class RuntimeRegistry:
     def __init__(self) -> None:
         self.assets_by_prefix: dict[str, DeployedAssetRoute] = {}
         self.custom_emitter: Callable[[DeceptionEvent], Awaitable[None]] | None = None
+        self.sessions = SessionMemory()
 
     def register(self, route: DeployedAssetRoute) -> None:
         prefix = "/" + route.endpoint_path.strip("/")
@@ -181,12 +200,32 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     session_id = request.headers.get("x-decoy-session") or f"sess-{request.client.host if request.client else 'unknown'}"
     category, severity = _classify_interaction(subpath, method)
     signature_hits = _match_agent_signatures(request, raw_body_bytes)
+    best_tier = None
     if signature_hits:
         verdict = attribute(default_catalog().hits_for_ids(signature_hits))
+        best_tier = verdict.best_tier
         if verdict.best_tier == "T1":
             severity = Severity.CRITICAL
         elif verdict.best_tier == "T2" and severity in {Severity.LOW, Severity.MEDIUM}:
             severity = Severity.HIGH
+
+    # Canaries coming back in: matched on the raw request (they would be redacted otherwise).
+    query_raw = request.url.query
+    canary_hits = find_canaries(
+        "/" + full_path + ("?" + query_raw if query_raw else ""),
+        " ".join(f"{k}:{v}" for k, v in request.headers.items()),
+        raw_body_bytes[:16_384].decode("utf-8", errors="replace"),
+    )
+    if canary_hits:
+        severity = Severity.CRITICAL
+        category = EventCategory.HONEYTOKEN_TRIGGER
+
+    # Counter-agent engagement decision (per asset policy, per session memory).
+    policy = CounterAgentPolicy.from_config(matched.counter_agent)
+    state = registry.sessions.touch(f"{matched.asset_id}:{session_id}")
+    engagement = Engagement(engaged=should_engage(policy, best_tier, state["engaged"]))
+    if engagement.engaged:
+        state["engaged"] = True
 
     event = DeceptionEvent(
         tenant_id=matched.tenant_id,
@@ -209,12 +248,12 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
             "query": redact_mapping(dict(request.query_params)),
             "submitted_credential_fields": submitted_cred_fields,
             "body_length": len(raw_body_bytes),
+            "counter_agent": None,  # filled in below once the response is decided
         },
         signature_hits=signature_hits,
+        canary_hits=canary_hits,
         idempotency_key=f"{SENSOR_ID}-{uuid4()}",
     )
-    await _emit_event(event)
-
     route_spec = matched.routes.get(subpath) or matched.routes.get("/") or {
         "status": 404,
         "content_type": "application/json",
@@ -223,6 +262,31 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     status_code = int(route_spec.get("status", 200))
     content_type = str(route_spec.get("content_type", "application/json"))
     body = route_spec.get("body", "")
+
+    if engagement.engaged:
+        ids = (matched.tenant_id, matched.asset_id, session_id)
+        if policy.maze and subpath not in matched.routes:
+            body, issued = maze_page(CANARY_SECRET, *ids, matched.endpoint_path, subpath, with_canary=policy.canaries)
+            status_code, content_type = 200, "application/json"
+            engagement.maze_page = True
+            engagement.tactics.append("maze")
+            engagement.canaries_issued += issued
+        elif policy.canaries and content_type == "application/json":
+            body, issued = plant_canary(body, CANARY_SECRET, *ids)
+            engagement.canaries_issued += issued
+        if engagement.canaries_issued:
+            engagement.tactics.append("canary")
+        seed = hashlib.sha256(f"{session_id}:{state['requests']}".encode()).digest()
+        engagement.delay_ms = tarpit_delay_ms(policy, state["requests"], seed)
+        if engagement.delay_ms:
+            engagement.tactics.append("tarpit")
+        for t in engagement.tactics:
+            ENGAGEMENTS.labels(tactic=t).inc()
+
+    event.redacted_payload["counter_agent"] = engagement.summary() if engagement.engaged else None
+    await _emit_event(event)
+    if engagement.delay_ms and TARPIT_SLEEP_SCALE > 0:
+        await asyncio.sleep(engagement.delay_ms / 1000 * TARPIT_SLEEP_SCALE)
 
     if content_type == "application/json":
         return JSONResponse(status_code=status_code, content=body)

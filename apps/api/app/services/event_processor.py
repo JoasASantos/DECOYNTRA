@@ -17,6 +17,7 @@ from app.core.observability import INGESTED_EVENTS_TOTAL, SENTINEL_ALERTS_TOTAL
 from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord, SentinelAlert
 from app.db.session import set_tenant_rls_context
 from app.services.audit import record_audit_event
+from app.services.canaries import register_issued, resolve_hits
 from app.services.connector_dispatch import dispatch_alert
 from app.ws.manager import ws_manager
 from mirage import MirageService
@@ -92,12 +93,20 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
 
     agent_hits = resolve_agent_signatures(event)
     verdict = attribute(agent_hits)
+    source_ip = str(event.source_metadata.get("source_ip", "0.0.0.0"))[:64]
+    # Order matters: resolve returning canaries before registering this response's new ones.
+    canary_reuse = resolve_hits(db, event.tenant_id, event.canary_hits, session_id=event.session_id, source_ip=source_ip)
+    counter = event.redacted_payload.get("counter_agent") or {}
+    if isinstance(counter, dict):
+        register_issued(db, event.tenant_id, list(counter.get("canaries_issued") or [])[:20],
+                        asset_id=event.asset_id, session_id=event.session_id, source_ip=source_ip)
     finding = sentinel_engine.evaluate_event(
         event,
         session_event_count=session_count,
         distinct_paths_in_session=len(distinct_paths),
         agent_hits=[h.to_dict() for h in agent_hits],
         agent_verdict=verdict.to_dict(),
+        canary_reuse=canary_reuse,
     )
 
     record = DeceptionEventRecord(
@@ -143,7 +152,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             inferred_objectives_json=json.dumps(finding.inferred_objectives),
             mitre_mappings_json=json.dumps(finding.mitre_mappings),
             explanation=finding.explanation,
-            agent_framework=verdict.attributed_framework if finding.rule_id.startswith("SENTINEL-AGENT") else None,
+            agent_framework=verdict.attributed_framework if finding.rule_id.startswith(("SENTINEL-AGENT", "SENTINEL-CANARY")) else None,
             agent_attribution_json=json.dumps(verdict.to_dict()) if agent_hits else "{}",
             status="open",
         )
@@ -165,6 +174,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             "asset_id": alert.asset_id,
             "mitre_mappings": finding.mitre_mappings,
             "agent_framework": alert.agent_framework,
+            "canary_reuse": canary_reuse or None,
             "agent_attribution": verdict.to_dict() if agent_hits else None,
             "created_at": alert.created_at.isoformat(),
         }

@@ -41,7 +41,24 @@ class JsonLogFormatter(logging.Formatter):
         return json.dumps(payload)
 
 
+class SecretQueryFilter(logging.Filter):
+    """Mask credentials in logged request lines (e.g. uvicorn access logs of /ws/telemetry?token=…)."""
+
+    PATTERN = __import__("re").compile(r"((?:token|access_token|api_key)=)[^&\s\"']+", __import__("re").IGNORECASE)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.args:
+            record.args = tuple(self.PATTERN.sub(r"\1[REDACTED]", a) if isinstance(a, str) else a for a in record.args)
+        if isinstance(record.msg, str):
+            record.msg = self.PATTERN.sub(r"\1[REDACTED]", record.msg)
+        return True
+
+
 def configure_observability() -> None:
+    for name in ("uvicorn.access", "uvicorn.error"):
+        lg = logging.getLogger(name)
+        if not any(isinstance(f, SecretQueryFilter) for f in lg.filters):
+            lg.addFilter(SecretQueryFilter())
     handler = logging.StreamHandler()
     handler.setFormatter(JsonLogFormatter())
     root = logging.getLogger("decoyntra")

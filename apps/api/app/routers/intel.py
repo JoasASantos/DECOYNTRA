@@ -9,11 +9,11 @@ from typing import Any, Literal
 from agent_signatures import RequestContext, attribute, default_catalog, load_indicators
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import Principal, Role, get_current_principal, require_roles
-from app.db.models import SentinelAlert, ThreatIndicatorRecord
+from app.db.models import CanaryToken, DeceptionEventRecord, SentinelAlert, ThreatIndicatorRecord
 from app.db.session import get_db, set_tenant_rls_context
 from app.services.audit import record_audit_event
 
@@ -181,4 +181,67 @@ def tenant_agent_attribution_summary(principal: Principal = Depends(get_current_
              "first_seen": b["first_seen"].isoformat(), "last_seen": b["last_seen"].isoformat()}
             for b in items
         ],
+    }
+
+
+@router.get("/canaries")
+def list_canaries(
+    origin: Literal["session", "repository"] | None = None,
+    reused_only: bool = False,
+    limit: int = Query(default=200, ge=1, le=1000),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """Synthetic credentials handed out (by lures or planted in code) and whether they ever came back."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    stmt = select(CanaryToken).where(CanaryToken.tenant_id == principal.tenant_id)
+    if origin:
+        stmt = stmt.where(CanaryToken.origin_kind == origin)
+    if reused_only:
+        stmt = stmt.where(CanaryToken.reuse_count > 0)
+    rows = db.scalars(stmt.order_by(desc(CanaryToken.last_reuse_at), desc(CanaryToken.issued_at)).limit(limit)).all()
+    return [
+        {
+            "id": r.id, "token_hint": r.token[:9] + "…", "origin_kind": r.origin_kind, "label": r.label,
+            "session_id": r.session_id, "source_ip": r.source_ip, "placement_id": r.placement_id,
+            "issued_at": r.issued_at.isoformat(), "reuse_count": r.reuse_count,
+            "first_reuse_at": r.first_reuse_at.isoformat() if r.first_reuse_at else None,
+            "last_reuse_at": r.last_reuse_at.isoformat() if r.last_reuse_at else None,
+            "last_reuse_session": r.last_reuse_session, "last_reuse_ip": r.last_reuse_ip,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/counter-agent/summary")
+def counter_agent_summary(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Cost imposed on adversaries by counter-agent tactics: time burned, maze pages served, bait taken."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    rows = db.execute(
+        select(DeceptionEventRecord.session_id, DeceptionEventRecord.redacted_payload_json)
+        .where(DeceptionEventRecord.tenant_id == principal.tenant_id,
+               DeceptionEventRecord.redacted_payload_json.like('%"engaged": true%'))
+    ).all()
+    sessions: set[str] = set()
+    delay_ms = maze = issued = 0
+    tactics: Counter[str] = Counter()
+    for sid, raw in rows:
+        ca = (json.loads(raw).get("counter_agent") or {})
+        if not ca.get("engaged"):
+            continue
+        sessions.add(sid)
+        delay_ms += int(ca.get("delay_ms") or 0)
+        maze += 1 if ca.get("maze_page") else 0
+        issued += len(ca.get("canaries_issued") or [])
+        tactics.update(ca.get("tactics") or [])
+    reused = db.scalar(select(func.count(CanaryToken.id)).where(CanaryToken.tenant_id == principal.tenant_id,
+                                                                CanaryToken.reuse_count > 0)) or 0
+    return {
+        "engaged_sessions": len(sessions),
+        "engaged_requests": len(rows),
+        "time_burned_seconds": round(delay_ms / 1000, 1),
+        "maze_pages_served": maze,
+        "canaries_issued": issued,
+        "canaries_reused": int(reused),
+        "tactics": dict(tactics),
     }

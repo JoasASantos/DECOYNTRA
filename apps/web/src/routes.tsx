@@ -6,6 +6,7 @@ import {
   Crosshair,
   FileBarChart2,
   FlaskConical,
+  GitPullRequest,
   Gauge,
   GitBranch,
   Layers,
@@ -24,6 +25,7 @@ export type NavRoute =
   | "command-center"
   | "deception-fabric"
   | "campaigns"
+  | "code-deception"
   | "adversary-intelligence"
   | "offensive-agents"
   | "mtd"
@@ -68,6 +70,9 @@ export const ROUTES: RouteDef[] = [
     description: "Paths adversaries took through the synthetic environment." },
   { id: "deception-fabric", label: "Deception fabric", group: "Deceive", icon: Layers,
     description: "Provision, deploy and retire synthetic assets.", keywords: "decoys lures assets mirage deploy" },
+  { id: "code-deception", label: "Code decoys", group: "Deceive", icon: GitPullRequest,
+    description: "Plant decoy credentials in your repositories and trace any use back to the file.",
+    keywords: "github repository honeytoken canary deception-as-code pull request" },
   { id: "campaigns", label: "Campaigns", group: "Deceive", icon: Target,
     description: "Group lures around a detection objective and track how well they work." },
   { id: "mtd", label: "Target rotation", group: "Deceive", icon: Waypoints, status: "planned",
@@ -118,5 +123,6 @@ export const PAGES: Record<string, LazyExoticComponent<ComponentType<any>>> = {
   IntegrationsPage: named(() => import("./pages/OperationsPages"), "IntegrationsPage"),
   AuditLogsPage: named(() => import("./pages/OperationsPages"), "AuditLogsPage"),
   ReportsAndSettingsPage: named(() => import("./pages/OperationsPages"), "ReportsAndSettingsPage"),
+  CodeDeceptionPage: named(() => import("./pages/CodeDeceptionPage"), "CodeDeceptionPage"),
   PlannedModulePage: named(() => import("./pages/OperationsPages"), "PlannedModulePage"),
 };

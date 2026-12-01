@@ -38,6 +38,19 @@ class CreateAssetRequest(BaseModel):
     endpoint_path: str | None = None
     risk_context: str = "Internal perimeter lure"
     tags: list[str] = Field(default_factory=list)
+    counter_agent: "CounterAgentConfig | None" = None
+
+
+class CounterAgentConfig(BaseModel):
+    """How a lure responds once it recognises an offensive AI agent. Only ever alters synthetic responses."""
+
+    mode: Literal["observe", "engage"] = "engage"
+    trigger_tier: Literal["T1", "T2"] = "T1"
+    tarpit: bool = True
+    tarpit_base_ms: int = Field(default=600, ge=0, le=3000)
+    tarpit_max_ms: int = Field(default=6000, ge=0, le=15000)
+    maze: bool = True
+    canaries: bool = True
 
 
 class UpdateAlertRequest(BaseModel):
@@ -57,3 +70,6 @@ class ApprovalDecisionRequest(BaseModel):
 class CreateIntegrationTestRequest(BaseModel):
     webhook_url: str
     shared_token: str | None = None
+
+
+CreateAssetRequest.model_rebuild()

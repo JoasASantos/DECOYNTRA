@@ -17,12 +17,15 @@ from app.core.config import settings
 from app.core.security import Principal, Role, get_current_principal, require_roles
 from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord
 from app.db.session import get_db, set_tenant_rls_context
-from app.schemas.contracts import CreateAssetRequest, CreateCampaignRequest
+from app.schemas.contracts import CounterAgentConfig, CreateAssetRequest, CreateCampaignRequest
 from app.services.audit import record_audit_event
 from app.services.event_processor import process_sanitized_event
 from mirage import MirageService
 
 logger = logging.getLogger("decoyntra.mirage")
+# New lures engage recognised offensive agents (T1 fingerprints) by default: that is the product's point.
+DEFAULT_COUNTER_AGENT = CounterAgentConfig().model_dump()
+
 router = APIRouter(prefix="/mirage", tags=["MIRAGE Deception"])
 mirage_service = MirageService()
 
@@ -44,6 +47,7 @@ def _serialize_asset(a: DeceptionAsset, interaction_count: int = 0) -> dict:
         "config_version": a.config_version,
         "tags": json.loads(a.tags_json),
         "sensor_id": a.sensor_id,
+        "counter_agent": json.loads(a.config_json or "{}").get("counter_agent", DEFAULT_COUNTER_AGENT),
         "interaction_count": interaction_count,
         "last_interaction_at": a.last_interaction_at.isoformat() if a.last_interaction_at else None,
         "created_at": a.created_at.isoformat(),
@@ -62,6 +66,7 @@ async def _notify_deployment_controller(action: str, asset: DeceptionAsset) -> s
         "campaign_id": asset.campaign_id,
         "config_version": asset.config_version,
         "routes": tpl.routes if tpl else {},
+        "counter_agent": json.loads(asset.config_json or "{}").get("counter_agent", DEFAULT_COUNTER_AGENT),
     }
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
@@ -190,6 +195,9 @@ def create_asset(
         isolation_status="enforced",
         lifecycle_status="draft",
         tags_json=json.dumps(payload.tags or tpl.tags),
+        config_json=json.dumps({
+            "counter_agent": payload.counter_agent.model_dump() if payload.counter_agent else DEFAULT_COUNTER_AGENT
+        }),
     )
     db.add(asset)
     db.flush()
@@ -375,3 +383,36 @@ def get_adaptive_recommendations(principal: Principal = Depends(get_current_prin
         }
         for r in recs
     ]
+
+
+@router.put("/assets/{asset_id}/counter-agent")
+async def update_counter_agent(
+    asset_id: str,
+    payload: CounterAgentConfig,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    """Change how a lure answers recognised offensive agents; live lures are re-synced to the runtime."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    asset = db.scalars(select(DeceptionAsset).where(DeceptionAsset.id == asset_id, DeceptionAsset.tenant_id == principal.tenant_id)).first()
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    cfg = json.loads(asset.config_json or "{}")
+    previous = cfg.get("counter_agent")
+    cfg["counter_agent"] = payload.model_dump()
+    asset.config_json = json.dumps(cfg)
+    runtime_sync = None
+    if asset.lifecycle_status == "deployed":
+        runtime_sync = await _notify_deployment_controller("deploy", asset)
+    record_audit_event(
+        db,
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role.value,
+        action="mirage.counter_agent.updated",
+        resource_type="deception_asset",
+        resource_id=asset.id,
+        details={"previous": previous, "current": cfg["counter_agent"], "runtime_sync": runtime_sync},
+    )
+    db.commit()
+    return {"asset_id": asset.id, "counter_agent": cfg["counter_agent"], "runtime_sync": runtime_sync}

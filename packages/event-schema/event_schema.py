@@ -98,7 +98,11 @@ class DeceptionEvent(BaseModel):
     signature_hits: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._\-]{1,64}$")]] = Field(
         default_factory=list, max_length=50
     )
-    schema_version: str = "1.1.0"
+    # Synthetic canary credentials (dctk_…) the sensor found in the raw request: proof that bait came back.
+    canary_hits: list[Annotated[str, StringConstraints(pattern=r"^dctk_[A-Za-z0-9]{24}$")]] = Field(
+        default_factory=list, max_length=20
+    )
+    schema_version: str = "1.2.0"
 
     def sanitized_copy(self) -> "DeceptionEvent":
         """Return a copy with sensitive keys and auth headers redacted."""

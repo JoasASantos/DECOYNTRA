@@ -4,6 +4,7 @@ import { Crosshair, DatabaseZap, ExternalLink, FlaskConical, Fingerprint, Radar,
 import { apiFetch } from "../lib/api";
 import { formatDateTime } from "../lib/time";
 import type {
+  CounterAgentSummary,
   AgentAttribution,
   AgentSignature,
   AttributionSummary,
@@ -74,6 +75,11 @@ export function OffensiveAgentsPage() {
     queryKey: ["intel-stats"],
     queryFn: () => apiFetch<SignatureStats>("/intel/agent-signatures/stats"),
     staleTime: 5 * 60_000,
+  });
+  const { data: counter } = useQuery({
+    queryKey: ["counter-agent-summary"],
+    queryFn: () => apiFetch<CounterAgentSummary>("/intel/counter-agent/summary"),
+    refetchInterval: 30_000,
   });
   const { data: summary } = useQuery({
     queryKey: ["intel-attribution-summary"],
@@ -166,6 +172,31 @@ export function OffensiveAgentsPage() {
         <Stat icon={ScanSearch} label="Frameworks covered" loading={!stats} value={stats?.frameworks ?? 0} hint="Agentic attack tools and prompt packs" />
         <Stat icon={Radar} tone="heat" label="Seen on your fabric" value={observed.filter((f) => f.framework !== "unattributed-agent-technique").length} hint={`${summary?.total_agent_alerts ?? 0} agent alert(s)`} />
       </div>
+
+      <Card className="p-5">
+        <CardHeader
+          title="Cost imposed on agents"
+          description="What tarpits, mazes and canaries took from recognised agents. Configure per lure in the deception fabric."
+          className="mb-3"
+        />
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--border-subtle)] md:grid-cols-4">
+          {[
+            { label: "Sessions engaged", value: counter?.engaged_sessions ?? 0 },
+            { label: "Agent time burned", value: `${counter?.time_burned_seconds ?? 0} s` },
+            { label: "Maze pages served", value: counter?.maze_pages_served ?? 0 },
+            {
+              label: "Canaries taken / reused",
+              value: `${counter?.canaries_issued ?? 0} / ${counter?.canaries_reused ?? 0}`,
+              heat: (counter?.canaries_reused ?? 0) > 0,
+            },
+          ].map((m) => (
+            <div key={m.label} className="bg-[var(--bg-surface)] px-4 py-3">
+              <div className="text-[12px] text-[var(--text-muted)]">{m.label}</div>
+              <div className={`tabular mt-0.5 text-[20px] font-semibold ${m.heat ? "heat-text" : ""}`}>{m.value}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Observed frameworks */}

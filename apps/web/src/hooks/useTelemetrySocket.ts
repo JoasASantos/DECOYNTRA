@@ -26,7 +26,8 @@ export function useTelemetrySocket(enabled: boolean, onEvent?: () => void) {
       const token = getStoredToken();
       if (!token) return;
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      ws = new WebSocket(`${protocol}//${window.location.host}/ws/telemetry?token=${encodeURIComponent(token)}`);
+      // Token travels in the subprotocol header, never in the URL (URLs end up in proxy and access logs).
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws/telemetry`, ["decoyntra.v1", `bearer.${token}`]);
       ws.onopen = () => {
         attempt = 0;
         setConnected(true);

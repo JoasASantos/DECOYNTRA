@@ -78,6 +78,8 @@ function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: Au
       return <P.DeceptionFabricPage />;
     case "campaigns":
       return <P.CampaignsPage />;
+    case "code-deception":
+      return <P.CodeDeceptionPage />;
     case "adversary-intelligence":
       return <P.AdversaryIntelPage />;
     case "offensive-agents":

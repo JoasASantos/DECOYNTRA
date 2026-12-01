@@ -113,11 +113,11 @@ export function AuthPage({
 
         <div className="relative max-w-md">
           <h1 className="text-[34px] leading-[1.12] font-semibold tracking-[-0.02em]">
-            Make reality the attacker's hardest problem.
+            The defensive layer for the autonomous threat era.
           </h1>
           <ul className="mt-6 space-y-2.5 text-[14px] text-[var(--text-muted)]">
             <li>Lures that no legitimate user ever touches, so every interaction is a signal.</li>
-            <li>Fingerprints for 75 offensive AI agent frameworks, matched before data is redacted.</li>
+            <li>Recognises 75 offensive AI agent frameworks, then traps them in tarpits, mazes and canaries.</li>
             <li>Every response policy-gated, human-approved and written to a tamper-evident log.</li>
           </ul>
         </div>

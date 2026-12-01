@@ -339,3 +339,53 @@ class ConnectorDelivery(Base):
     last_error: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CanaryToken(Base):
+    """Synthetic credential handed to an adversary (by a lure) or planted in code (by a deception PR).
+
+    Tokens are bait, never real secrets, so storing them in clear is intended: they are matched verbatim when they
+    come back to any lure.
+    """
+
+    __tablename__ = "canary_tokens"
+    __table_args__ = (UniqueConstraint("tenant_id", "token", name="uq_canary_tenant_token"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    token: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    origin_kind: Mapped[str] = mapped_column(String(24), nullable=False)  # session | repository
+    label: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    session_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    placement_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    reuse_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    first_reuse_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_reuse_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_reuse_session: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    last_reuse_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class CodeDeceptionPlacement(Base):
+    """A decoy file proposed to a source repository through a pull request (never pushed to a default branch)."""
+
+    __tablename__ = "code_deception_placements"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    connector_id: Mapped[str] = mapped_column(String(36), ForeignKey("integration_connectors.id", ondelete="CASCADE"), nullable=False)
+    repository: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    path: Mapped[str] = mapped_column(String(300), nullable=False)
+    base_branch: Mapped[str] = mapped_column(String(200), nullable=False)
+    branch: Mapped[str] = mapped_column(String(200), nullable=False)
+    lure_asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pr_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)  # pending|pr_open|merged|closed|failed
+    last_error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

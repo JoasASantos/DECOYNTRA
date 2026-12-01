@@ -51,7 +51,47 @@ export interface DeceptionAsset {
   sensor_id: string;
   interaction_count: number;
   last_interaction_at: string | null;
+  counter_agent?: CounterAgentConfig;
   created_at: string;
+}
+
+export interface CounterAgentConfig {
+  mode: "observe" | "engage";
+  trigger_tier: "T1" | "T2";
+  tarpit: boolean;
+  tarpit_base_ms: number;
+  tarpit_max_ms: number;
+  maze: boolean;
+  canaries: boolean;
+}
+
+export interface CounterAgentSummary {
+  engaged_sessions: number;
+  engaged_requests: number;
+  time_burned_seconds: number;
+  maze_pages_served: number;
+  canaries_issued: number;
+  canaries_reused: number;
+  tactics: Record<string, number>;
+}
+
+export interface CodePlacement {
+  id: string;
+  connector_id: string;
+  repository: string;
+  kind: string;
+  kind_label: string;
+  path: string;
+  base_branch: string;
+  branch: string;
+  lure_asset_id: string | null;
+  pr_number: number | null;
+  pr_url: string | null;
+  status: "pending" | "pr_open" | "merged" | "closed" | "failed";
+  last_error: string;
+  created_at: string;
+  updated_at: string;
+  canary_uses: number;
 }
 
 export interface TelemetryEvent {

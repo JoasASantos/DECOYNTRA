@@ -19,6 +19,7 @@ from app.routers import (
     approvals,
     audit,
     auth,
+    code_deception,
     connectors,
     cortex,
     ingest,
@@ -90,8 +91,18 @@ def prometheus_metrics():
     return PlainTextResponse(generate_latest().decode("utf-8"), media_type=CONTENT_TYPE_LATEST)
 
 
+WS_SUBPROTOCOL = "decoyntra.v1"
+
+
 @app.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket, token: str | None = None):
+    # Preferred: Sec-WebSocket-Protocol: decoyntra.v1, bearer.<jwt>  (keeps the token out of URLs and access logs).
+    # The ?token= query parameter is still accepted for older clients; access logs mask it.
+    offered = [p.strip() for p in websocket.headers.get("sec-websocket-protocol", "").split(",") if p.strip()]
+    subprotocol = WS_SUBPROTOCOL if WS_SUBPROTOCOL in offered else None
+    for proto in offered:
+        if proto.startswith("bearer."):
+            token = proto[len("bearer."):]
     if not token:
         auth_header = websocket.headers.get("authorization", "")
         if auth_header.lower().startswith("bearer "):
@@ -107,7 +118,7 @@ async def telemetry_websocket(websocket: WebSocket, token: str | None = None):
         await websocket.close(code=1008)
         return
 
-    await ws_manager.connect(tenant_id, websocket)
+    await ws_manager.connect(tenant_id, websocket, subprotocol=subprotocol)
     try:
         await websocket.send_json({"type": "connected", "tenant_id": tenant_id})
         while True:
@@ -131,6 +142,7 @@ for router in (
     integrations.router,
     intel.router,
     connectors.router,
+    code_deception.router,
     morph_router,
     twin_router,
     atlas_router,

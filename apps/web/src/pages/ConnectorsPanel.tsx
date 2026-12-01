@@ -5,6 +5,7 @@ import {
   ArrowUpFromLine,
   CheckCircle2,
   Copy,
+  GitPullRequest,
   Inbox,
   KeyRound,
   Lock,
@@ -18,6 +19,7 @@ import {
   Stethoscope,
   Trash2,
 } from "lucide-react";
+import { BrandLogo } from "../components/ui/BrandLogo";
 import { apiFetch } from "../lib/api";
 import { formatDateTime, timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
@@ -41,25 +43,33 @@ import {
 } from "../components/ui/primitives";
 
 // ------------------------------------------------------------------------------------------------ catalog
-type CatalogKind = "connector" | "webhook" | "wazuh";
+type CatalogKind = "connector" | "wazuh";
+type Category = "SIEM" | "Notify and ticket" | "Block and enforce" | "Threat intel" | "Code";
 interface CatalogEntry {
   key: string;
   name: string;
   mark: string;
-  category: "SIEM" | "Threat intel" | "Webhook";
+  category: Category;
   blurb: string;
-  caps: string[];
   kind: CatalogKind;
 }
+const CATEGORIES: Category[] = ["SIEM", "Notify and ticket", "Block and enforce", "Threat intel", "Code"];
 const CATALOG: CatalogEntry[] = [
-  { key: "elastic", name: "Elastic Security", mark: "EL", category: "SIEM", blurb: "ECS alerts via _bulk", caps: ["Alerts"], kind: "connector" },
-  { key: "splunk_hec", name: "Splunk", mark: "SP", category: "SIEM", blurb: "HTTP Event Collector", caps: ["Alerts"], kind: "connector" },
-  { key: "microsoft_sentinel", name: "Microsoft Sentinel", mark: "MS", category: "SIEM", blurb: "Logs Ingestion API", caps: ["Alerts"], kind: "connector" },
-  { key: "wazuh", name: "Wazuh", mark: "WZ", category: "SIEM", blurb: "JSON event format", caps: ["Preview"], kind: "wazuh" },
-  { key: "misp", name: "MISP", mark: "MI", category: "Threat intel", blurb: "Events and attributes", caps: ["Alerts", "Push IOCs", "Pull IOCs"], kind: "connector" },
-  { key: "taxii_client", name: "TAXII collection", mark: "TX", category: "Threat intel", blurb: "OpenCTI, Sentinel TI", caps: ["Push IOCs", "Pull IOCs"], kind: "connector" },
-  { key: "taxii_server", name: "DECOYNTRA TAXII", mark: "DX", category: "Threat intel", blurb: "Let your TIP pull from us", caps: ["Serve feed"], kind: "connector" },
-  { key: "webhook", name: "Webhook", mark: "WH", category: "Webhook", blurb: "Check an HTTPS endpoint", caps: ["SSRF check"], kind: "webhook" },
+  { key: "elastic", name: "Elastic Security", mark: "EL", category: "SIEM", blurb: "ECS alerts via _bulk", kind: "connector" },
+  { key: "splunk_hec", name: "Splunk", mark: "SP", category: "SIEM", blurb: "HTTP Event Collector", kind: "connector" },
+  { key: "microsoft_sentinel", name: "Microsoft Sentinel", mark: "MS", category: "SIEM", blurb: "Logs Ingestion API", kind: "connector" },
+  { key: "wazuh", name: "Wazuh", mark: "WZ", category: "SIEM", blurb: "JSON event format", kind: "wazuh" },
+  { key: "slack", name: "Slack", mark: "SL", category: "Notify and ticket", blurb: "Channel alerts", kind: "connector" },
+  { key: "teams", name: "Microsoft Teams", mark: "MT", category: "Notify and ticket", blurb: "Adaptive Card alerts", kind: "connector" },
+  { key: "pagerduty", name: "PagerDuty", mark: "PD", category: "Notify and ticket", blurb: "Page on-call", kind: "connector" },
+  { key: "jira", name: "Jira", mark: "JI", category: "Notify and ticket", blurb: "Open an issue per detection", kind: "connector" },
+  { key: "webhook", name: "Webhook", mark: "WH", category: "Notify and ticket", blurb: "HMAC-signed JSON", kind: "connector" },
+  { key: "cloudflare", name: "Cloudflare", mark: "CF", category: "Block and enforce", blurb: "Block attackers via IP list", kind: "connector" },
+  { key: "crowdstrike_falcon", name: "CrowdStrike Falcon", mark: "CS", category: "Block and enforce", blurb: "Custom IOCs", kind: "connector" },
+  { key: "misp", name: "MISP", mark: "MI", category: "Threat intel", blurb: "Events and attributes", kind: "connector" },
+  { key: "taxii_client", name: "TAXII collection", mark: "TX", category: "Threat intel", blurb: "OpenCTI, Sentinel TI", kind: "connector" },
+  { key: "taxii_server", name: "DECOYNTRA TAXII", mark: "DX", category: "Threat intel", blurb: "Your TIP pulls from us", kind: "connector" },
+  { key: "github", name: "GitHub", mark: "GH", category: "Code", blurb: "Plant decoys via pull request", kind: "connector" },
 ];
 const CATALOG_BY_KEY = Object.fromEntries(CATALOG.map((c) => [c.key, c]));
 
@@ -84,22 +94,21 @@ const FIELD: Record<string, { label: string; placeholder?: string; kind?: "numbe
   client_secret: { label: "Client secret" },
   auth_key: { label: "Auth key" },
   password: { label: "Password" },
+  url: { label: "Webhook URL", wide: true },
+  signing_secret: { label: "Signing secret" },
+  webhook_url: { label: "Webhook URL" },
+  routing_key: { label: "Routing key" },
+  email: { label: "Account email", placeholder: "soc@company.com" },
+  project_key: { label: "Project key", placeholder: "SEC" },
+  issue_type: { label: "Issue type", placeholder: "Task" },
+  action: { label: "Action", placeholder: "detect" },
+  account_id: { label: "Account ID", placeholder: "32-char hex" },
+  list_id: { label: "IP list ID", placeholder: "32-char hex" },
+  api_token: { label: "API token" },
+  owner: { label: "Organisation", placeholder: "acme" },
 };
 const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 
-function Mark({ code, size = "md" }: { code: string; size?: "sm" | "md" }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] font-semibold tracking-wide text-[var(--text-primary)]",
-        size === "sm" ? "h-7 w-7 text-[10.5px]" : "h-9 w-9 text-[11.5px]"
-      )}
-    >
-      {code}
-    </span>
-  );
-}
 
 function connectorState(c: LiveConnector): { label: string; tone: "success" | "critical" | "neutral" | "planned" | "warning" } {
   if (!c.enabled) return { label: "Paused", tone: "planned" };
@@ -178,7 +187,7 @@ function ConfigureModal({
       size="md"
       title={
         <span className="flex items-center gap-2.5">
-          {entry && <Mark code={entry.mark} size="sm" />}
+          {entry && <BrandLogo brand={entry.key} fallback={entry.mark} size="sm" />}
           {existing ? `Edit ${existing.name}` : `Connect ${entry?.name ?? spec.name}`}
         </span>
       }
@@ -395,58 +404,6 @@ function CredentialsModal({ creds, onClose }: { creds: { username: string; passw
   );
 }
 
-function WebhookModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [url, setUrl] = useState("");
-  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
-  const check = useMutation({
-    mutationFn: () =>
-      apiFetch<{ endpoint_url: string }>("/integrations/webhook/validate", { method: "POST", body: JSON.stringify({ webhook_url: url }) }),
-    meta: { silent: true },
-    onSuccess: (r) => setResult({ ok: true, msg: `${r.endpoint_url} is allowed` }),
-    onError: (e: Error) => setResult({ ok: false, msg: e.message }),
-  });
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      size="md"
-      title={
-        <span className="flex items-center gap-2.5">
-          <Mark code="WH" size="sm" /> Check a webhook
-        </span>
-      }
-      description="Private, loopback and metadata addresses are refused."
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-          <Button onClick={() => check.mutate()} disabled={!url || check.isPending}>
-            Check
-          </Button>
-        </>
-      }
-    >
-      <Input
-        value={url}
-        onChange={(e) => {
-          setUrl(e.target.value);
-          setResult(null);
-        }}
-        onKeyDown={(e) => e.key === "Enter" && url && check.mutate()}
-        placeholder="https://hooks.example.com/decoyntra"
-        className="font-mono text-[12.5px]"
-        aria-label="Webhook URL"
-      />
-      {result && (
-        <p className={cn("mt-2 flex items-center gap-1.5 text-[13px]", result.ok ? "text-[var(--ok)]" : "text-[var(--heat-2)]")}>
-          {result.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />} {result.msg}
-        </p>
-      )}
-    </Modal>
-  );
-}
-
 function WazuhModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const q = useQuery({
     queryKey: ["wazuh-preview"],
@@ -460,7 +417,7 @@ function WazuhModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       size="lg"
       title={
         <span className="flex items-center gap-2.5">
-          <Mark code="WZ" size="sm" /> Wazuh event preview
+          <BrandLogo brand="wazuh" fallback="WZ" size="sm" /> Wazuh event preview
         </span>
       }
       description="Your latest five detections in Wazuh JSON."
@@ -505,8 +462,8 @@ export function ConnectorsPanel() {
   const [configure, setConfigure] = useState<{ type: string; existing?: LiveConnector } | null>(null);
   const [deliveries, setDeliveries] = useState<LiveConnector | null>(null);
   const [creds, setCreds] = useState<{ username: string; password: string } | null>(null);
-  const [confirm, setConfirm] = useState<{ kind: "delete" | "rotate"; c: LiveConnector } | null>(null);
-  const [aux, setAux] = useState<"webhook" | "wazuh" | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: "delete" | "rotate" | "enforce"; c: LiveConnector } | null>(null);
+  const [aux, setAux] = useState<"wazuh" | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["live-connectors"] });
   const action = useMutation({
@@ -566,12 +523,21 @@ export function ConnectorsPanel() {
       items.push({ label: "Send recent detections", icon: Send, onSelect: () => action.mutate({ c, path: "send-recent-alerts", label: "Send" }) });
       items.push({ label: "View deliveries", icon: Inbox, onSelect: () => setDeliveries(c) });
     }
-    if (caps.includes("push_indicators"))
+    const enforcement = c.connector_type === "cloudflare" || c.connector_type === "crowdstrike_falcon";
+    if (caps.includes("push_indicators") && enforcement)
+      items.push({
+        label: c.connector_type === "cloudflare" ? "Block observed attackers" : "Send observed attackers as IOCs",
+        icon: ShieldAlert,
+        onSelect: () => setConfirm({ kind: "enforce", c }),
+      });
+    if (caps.includes("push_indicators") && !enforcement)
       items.push({
         label: "Push agent fingerprints",
         icon: ArrowUpFromLine,
         onSelect: () => action.mutate({ c, path: "push-indicators", label: "Push", body: { scope: "agent_catalog", tiers: ["T1", "T2"] } }),
       });
+    if (caps.includes("code_deception"))
+      items.push({ label: "Plant a decoy in a repository", icon: GitPullRequest, onSelect: () => (window.location.hash = "/code-deception") });
     if (caps.includes("pull_indicators"))
       items.push({ label: "Pull indicators", icon: ArrowDownToLine, onSelect: () => action.mutate({ c, path: "pull-indicators", label: "Pull" }) });
     if (c.connector_type === "taxii_server") items.push({ label: "Rotate credentials", icon: RotateCcw, onSelect: () => setConfirm({ kind: "rotate", c }) });
@@ -639,7 +605,7 @@ export function ConnectorsPanel() {
                     <tr key={c.id} className="hover:bg-[var(--bg-elevated)]/40">
                       <td className="px-4 py-2">
                         <div className="flex items-center gap-2.5">
-                          <Mark code={entry?.mark ?? "??"} size="sm" />
+                          <BrandLogo brand={c.connector_type} fallback={entry?.mark ?? "??"} size="sm" />
                           <div className="min-w-0">
                             <div className="truncate font-medium">{c.name}</div>
                             <div className="text-[11.5px] text-[var(--text-muted)]">{entry?.name ?? c.connector_type}</div>
@@ -701,38 +667,41 @@ export function ConnectorsPanel() {
       </Card>
 
       {/* Catalog */}
-      <section>
-        <div className="mb-3 flex items-baseline justify-between">
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between">
           <h2 className="text-[14px] font-semibold">Add integration</h2>
           <span className="text-[12px] text-[var(--text-muted)]">{CATALOG.length} available</span>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {CATALOG.map((e) => {
-            const count = connectors.filter((c) => c.connector_type === e.key).length;
-            return (
-              <button
-                key={e.key}
-                onClick={() => (e.kind === "connector" ? setConfigure({ type: e.key }) : setAux(e.kind))}
-                disabled={e.kind === "connector" && !types[e.key]}
-                className="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-primary)] disabled:opacity-50"
-              >
-                <Mark code={e.mark} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-[13.5px] font-medium">{e.name}</span>
-                    {count > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ok)]" title={`${count} connected`} />}
-                  </span>
-                  <span className="block truncate text-[12px] text-[var(--text-muted)]">
-                    {e.blurb}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[12px] font-medium text-[var(--accent-primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                  {e.kind === "connector" ? (count ? "Add" : "Connect") : "Open"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {CATEGORIES.map((cat) => (
+          <div key={cat}>
+            <div className="mb-2 text-[12.5px] text-[var(--text-muted)]">{cat}</div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {CATALOG.filter((e) => e.category === cat).map((e) => {
+                const count = connectors.filter((c) => c.connector_type === e.key).length;
+                return (
+                  <button
+                    key={e.key}
+                    onClick={() => (e.kind === "connector" ? setConfigure({ type: e.key }) : setAux(e.kind))}
+                    disabled={e.kind === "connector" && !types[e.key]}
+                    className="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-primary)] disabled:opacity-50"
+                  >
+                    <BrandLogo brand={e.key} fallback={e.mark} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[13.5px] font-medium">{e.name}</span>
+                        {count > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ok)]" title={`${count} connected`} />}
+                      </span>
+                      <span className="block truncate text-[12px] text-[var(--text-muted)]">{e.blurb}</span>
+                    </span>
+                    <span className="shrink-0 text-[12px] font-medium text-[var(--accent-primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                      {e.kind === "connector" ? (count ? "Add" : "Connect") : "Open"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       {configure && (
@@ -750,7 +719,6 @@ export function ConnectorsPanel() {
       )}
       <DeliveriesModal connector={deliveries} onClose={() => setDeliveries(null)} />
       <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
-      <WebhookModal open={aux === "webhook"} onClose={() => setAux(null)} />
       <WazuhModal open={aux === "wazuh"} onClose={() => setAux(null)} />
       <ConfirmDialog
         open={confirm?.kind === "delete"}
@@ -762,6 +730,21 @@ export function ConnectorsPanel() {
         confirmLabel="Delete"
       >
         Its stored secrets and delivery history are destroyed. Detections stop flowing to this destination.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm?.kind === "enforce"}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => {
+          if (confirm) action.mutate({ c: confirm.c, path: "push-indicators", label: "Push", body: { scope: "observed_attackers", min_risk: 75 } });
+          setConfirm(null);
+        }}
+        title={confirm?.c.connector_type === "cloudflare" ? "Block observed attackers at Cloudflare?" : "Send attackers to Falcon?"}
+        confirmLabel={confirm?.c.connector_type === "cloudflare" ? "Block" : "Send IOCs"}
+        tone="danger"
+      >
+        Addresses whose sessions reached risk 75 or higher are added
+        {confirm?.c.connector_type === "cloudflare" ? " to your Cloudflare IP list." : " to Falcon as custom IOCs (30-day expiry)."} Lure
+        traffic only; review shared NAT or proxy addresses first.
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm?.kind === "rotate"}

@@ -41,5 +41,8 @@ class Settings(BaseSettings):
     connector_max_attempts: int = 6
     connector_retry_base_seconds: float = 30.0
 
+    # Public address of the deception runtime, used in decoy files planted in repositories.
+    decoy_public_base_url: str = "http://localhost:8081"
+
 
 settings = Settings()

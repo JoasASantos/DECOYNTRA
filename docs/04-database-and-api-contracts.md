@@ -58,3 +58,23 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 
 - Discovery `/taxii2/`, API root `/taxii2/api/`, `/collections/`, `/collections/{id|alias}/objects/` (`limit`, `next`, `match[type]`, `added_after`).
 - Auth: HTTP Basic `tenant_id : dctx_…` token issued by a `taxii_server` connector, or a DECOYNTRA Bearer token.
+
+
+### Counter-agent deception (sensor + `/api/v1`)
+
+- Per-lure policy `counter_agent` (`mode` engage|observe, `trigger_tier` T1|T2, `tarpit`, `tarpit_base_ms`, `tarpit_max_ms`, `maze`, `canaries`), set on create or `PUT /mirage/assets/{id}/counter-agent` (re-synced to the runtime when live). Default: engage on T1.
+- Engaged sessions get escalating tarpit delays, deterministic maze pages for unknown paths, and session-unique `dctk_…` canaries. The sensor reports `redacted_payload.counter_agent` and `DeceptionEvent.canary_hits` (schema 1.2.0).
+- Table `canary_tokens` (RLS). Rules: `SENTINEL-CANARY-001` replay from another session, `SENTINEL-CANARY-002` source-code honeytoken used, `SENTINEL-CANARY-003` same-session consumption.
+- `GET /intel/canaries`, `GET /intel/counter-agent/summary` (sessions engaged, time burned, maze pages, canaries issued/reused).
+
+### Deception-as-code (`/api/v1/code-deception`)
+
+- GitHub connector (`token`, optional `owner`, `base_url` for GHE). Decoys are proposed via branch + pull request only; `.github/` paths are refused.
+- `GET /kinds`, `GET /placements`, `GET /connectors/{id}/repositories`, `POST /preview`, `POST /placements`, `POST /placements/{id}/sync`. Table `code_deception_placements` (RLS). Planted canaries are registered with origin `repository` and a `github:owner/repo:path` label.
+- `DECOY_PUBLIC_BASE_URL` sets the lure address written into decoy files.
+
+### More connectors
+
+- Notify/ticket: `webhook` (HMAC-SHA256 over `timestamp.body`, headers `X-Decoyntra-Timestamp`/`X-Decoyntra-Signature`), `slack` (hooks.slack.com only), `teams` (Adaptive Card), `pagerduty` (Events v2), `jira` (REST v3, ADF).
+- Enforcement: `cloudflare` (account IP list items), `crowdstrike_falcon` (custom IOCs, 30-day expiry, action detect|prevent|no_action). `POST /connectors/{id}/push-indicators` with `scope: "observed_attackers"` sends only addresses whose sessions reached `min_risk` (default 75).
+- WebSocket auth: `Sec-WebSocket-Protocol: decoyntra.v1, bearer.<jwt>` (query `?token=` still accepted and masked in access logs).

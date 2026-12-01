@@ -1,6 +1,6 @@
-# DECOYNTRA — Adaptive Cyber Deception Platform
+# DECOYNTRA
 
-> **Make reality the attacker's hardest problem.**
+> **The defensive layer for the autonomous threat era.**
 
 DECOYNTRA is an AI-native, multi-tenant **Adaptive Cyber Deception Platform** (`decoyntra.io`) designed to detect, understand, deceive, delay, and contain autonomous and human adversaries inside authorized environments.
 
@@ -35,6 +35,11 @@ CyberStrikeAI, Cairn, …) built from MIT-licensed research — see [`packages/a
   Elastic (`_bulk` ECS), Splunk HEC, Microsoft Sentinel (Logs Ingestion API / DCR), MISP (push events, pull attributes),
   remote TAXII 2.1 (push/pull). New alerts fan out automatically at/above each connector's `min_severity` through a
   durable outbox: SIEM outages are retried with exponential backoff and dead-lettered, never silently dropped.
+- **Counter-agent deception**: once a lure recognises an agent it engages it with an escalating tarpit, an endless
+  synthetic API maze and session-unique canary credentials; any canary replay links sessions (`SENTINEL-CANARY-*`).
+- **Deception-as-code**: connect GitHub and plant decoy `.env`/config/runbook files through pull requests; a used key
+  is traced back to the exact repository and path.
+- **More tools**: Slack, Teams, PagerDuty, Jira, signed webhooks, Cloudflare IP lists and CrowdStrike Falcon IOCs.
 - **TAXII 2.1 server** at `/taxii2/` (collections `agent-signatures`, `tenant-indicators`) for Sentinel TI / OpenCTI / MISP pulls.
 - Refresh the catalog: clone both upstreams and run `python scripts/import_agent_signatures.py --threatdefence <dir> --raven <dir>`.
 

@@ -557,6 +557,454 @@ class TaxiiClientConnector(BaseLiveConnector):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Notification & ticketing: generic webhook (HMAC), Slack, Microsoft Teams, PagerDuty, Jira
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _alert_line(a: dict[str, Any]) -> str:
+    agent = f" by {a['agent_framework']}" if a.get("agent_framework") else ""
+    return f"[{a['severity'].upper()}] {a['title']}{agent} (risk {a['risk_score']})"
+
+
+class WebhookConnector2(BaseLiveConnector):
+    """Generic HTTPS webhook. Body is the canonical alert; X-Decoyntra-Signature = sha256 HMAC over timestamp.body."""
+
+    type_name = "webhook"
+    capabilities = frozenset({"alerts"})
+
+    def __init__(self, url: str, signing_secret: str | None = None, **kw: Any) -> None:
+        super().__init__(**kw)
+        validate_target_url(url, self.allow_private)
+        self.url = url
+        self.signing_secret = signing_secret
+
+    def _signed(self, body: bytes) -> dict[str, str]:
+        import hashlib
+        import hmac as _hmac
+
+        ts = str(int(time.time()))
+        headers = {"Content-Type": "application/json", "X-Decoyntra-Timestamp": ts}
+        if self.signing_secret:
+            mac = _hmac.new(self.signing_secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+            headers["X-Decoyntra-Signature"] = f"sha256={mac}"
+        return headers
+
+    async def check(self) -> ConnectorResult:
+        return await self.send_alerts([{"id": "test", "title": "DECOYNTRA connectivity test", "severity": "low", "rule_id": "TEST"}])
+
+    async def send_alerts(self, alerts: list[dict[str, Any]]) -> ConnectorResult:
+        await self._guard(self.url)
+        body = json.dumps({"source": "decoyntra", "alerts": [canonical_alert(a) for a in alerts]}).encode()
+        async with self._client() as c:
+            resp = await c.post(self.url, content=body, headers=self._signed(body))
+        return self._result(resp, sent=len(alerts))
+
+
+class SlackConnector(BaseLiveConnector):
+    type_name = "slack"
+    capabilities = frozenset({"alerts"})
+
+    def __init__(self, webhook_url: str, **kw: Any) -> None:
+        super().__init__(**kw)
+        validate_target_url(webhook_url, self.allow_private)
+        if urlparse(webhook_url).hostname not in {"hooks.slack.com", "hooks.slack-gov.com"}:
+            raise ConnectorError("Slack webhook URL must be on hooks.slack.com.")
+        self.webhook_url = webhook_url
+
+    @staticmethod
+    def blocks(a: dict[str, Any]) -> dict[str, Any]:
+        fields = [f"*Severity*\n{a['severity'].capitalize()} (risk {a['risk_score']})", f"*Rule*\n`{a['rule_id']}`"]
+        if a.get("agent_framework"):
+            fields.append(f"*AI agent*\n{a['agent_framework']} ({a.get('agent_tier') or 'T?'})")
+        if a.get("source_ip"):
+            fields.append(f"*Source*\n`{a['source_ip']}`")
+        return {
+            "text": _alert_line(a),
+            "blocks": [
+                {"type": "header", "text": {"type": "plain_text", "text": a["title"][:150]}},
+                {"type": "section", "fields": [{"type": "mrkdwn", "text": f} for f in fields]},
+                {"type": "context", "elements": [{"type": "mrkdwn", "text": a["explanation"][:280] or "DECOYNTRA detection"}]},
+            ],
+        }
+
+    async def check(self) -> ConnectorResult:
+        return await self.send_alerts([{"title": "DECOYNTRA is connected", "severity": "low", "rule_id": "TEST", "risk_score": 0}])
+
+    async def send_alerts(self, alerts: list[dict[str, Any]]) -> ConnectorResult:
+        await self._guard(self.webhook_url)
+        sent = 0
+        async with self._client() as c:
+            for raw in alerts[:20]:  # Slack rate-limits incoming webhooks to ~1 msg/s; batches beyond 20 are summarised
+                resp = await c.post(self.webhook_url, json=self.blocks(canonical_alert(raw)))
+                if resp.status_code >= 300:
+                    return self._result(resp, sent=sent)
+                sent += 1
+            if len(alerts) > 20:
+                await c.post(self.webhook_url, json={"text": f"…and {len(alerts) - 20} more DECOYNTRA detections."})
+        return ConnectorResult(True, self.type_name, f"posted {sent} message(s)", status_code=200, sent=sent)
+
+
+class TeamsConnector(BaseLiveConnector):
+    """Microsoft Teams incoming webhook / Workflows (Power Automate) URL receiving an Adaptive Card."""
+
+    type_name = "teams"
+    capabilities = frozenset({"alerts"})
+
+    def __init__(self, webhook_url: str, **kw: Any) -> None:
+        super().__init__(**kw)
+        validate_target_url(webhook_url, self.allow_private)
+        self.webhook_url = webhook_url
+
+    @staticmethod
+    def card(a: dict[str, Any]) -> dict[str, Any]:
+        facts = [{"title": "Severity", "value": f"{a['severity']} (risk {a['risk_score']})"}, {"title": "Rule", "value": a["rule_id"]}]
+        if a.get("agent_framework"):
+            facts.append({"title": "AI agent", "value": a["agent_framework"]})
+        if a.get("source_ip"):
+            facts.append({"title": "Source", "value": a["source_ip"]})
+        return {
+            "type": "message",
+            "attachments": [{
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "content": {
+                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.4",
+                    "body": [
+                        {"type": "TextBlock", "text": a["title"], "weight": "Bolder", "size": "Medium", "wrap": True},
+                        {"type": "FactSet", "facts": facts},
+                        {"type": "TextBlock", "text": a["explanation"][:400], "wrap": True, "isSubtle": True},
+                    ],
+                },
+            }],
+        }
+
+    async def check(self) -> ConnectorResult:
+        return await self.send_alerts([{"title": "DECOYNTRA is connected", "severity": "low", "rule_id": "TEST", "risk_score": 0}])
+
+    async def send_alerts(self, alerts: list[dict[str, Any]]) -> ConnectorResult:
+        await self._guard(self.webhook_url)
+        sent = 0
+        async with self._client() as c:
+            for raw in alerts[:20]:
+                resp = await c.post(self.webhook_url, json=self.card(canonical_alert(raw)))
+                if resp.status_code >= 300:
+                    return self._result(resp, sent=sent)
+                sent += 1
+        return ConnectorResult(True, self.type_name, f"posted {sent} card(s)", status_code=200, sent=sent)
+
+
+class PagerDutyConnector(BaseLiveConnector):
+    type_name = "pagerduty"
+    capabilities = frozenset({"alerts"})
+    URL = "https://events.pagerduty.com/v2/enqueue"
+    SEVERITY = {"critical": "critical", "high": "error", "medium": "warning", "low": "info"}
+
+    def __init__(self, routing_key: str, **kw: Any) -> None:
+        super().__init__(**kw)
+        if not re.fullmatch(r"[A-Za-z0-9]{32}", routing_key):
+            raise ConnectorError("PagerDuty routing key must be the 32-character Events API v2 integration key.")
+        self.routing_key = routing_key
+
+    async def check(self) -> ConnectorResult:
+        return ConnectorResult(True, self.type_name, "Routing key format is valid; PagerDuty has no read-only check endpoint.")
+
+    async def send_alerts(self, alerts: list[dict[str, Any]]) -> ConnectorResult:
+        await self._guard(self.URL)
+        sent = 0
+        async with self._client() as c:
+            for raw in alerts:
+                a = canonical_alert(raw)
+                resp = await c.post(self.URL, json={
+                    "routing_key": self.routing_key,
+                    "event_action": "trigger",
+                    "dedup_key": f"decoyntra-{a['id'] or a['session_id']}",
+                    "payload": {
+                        "summary": _alert_line(a)[:1024],
+                        "source": a.get("source_ip") or "decoyntra",
+                        "severity": self.SEVERITY.get(a["severity"], "warning"),
+                        "component": a["asset_id"],
+                        "class": a["rule_id"],
+                        "custom_details": {k: a[k] for k in ("session_id", "mitre_mappings", "agent_framework", "agent_tier", "explanation")},
+                    },
+                })
+                if resp.status_code >= 300:
+                    return self._result(resp, sent=sent)
+                sent += 1
+        return ConnectorResult(True, self.type_name, f"triggered {sent} incident(s)", status_code=202, sent=sent)
+
+
+class JiraConnector(BaseLiveConnector):
+    type_name = "jira"
+    capabilities = frozenset({"alerts"})
+
+    def __init__(self, base_url: str, email: str, project_key: str, api_token: str, issue_type: str = "Task", **kw: Any) -> None:
+        super().__init__(**kw)
+        validate_target_url(base_url, self.allow_private)
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,19}", project_key):
+            raise ConnectorError("Jira project key looks invalid (e.g. SEC).")
+        self.base_url = base_url.rstrip("/")
+        self.auth = httpx.BasicAuth(email, api_token)
+        self.project_key = project_key
+        self.issue_type = issue_type
+
+    async def check(self) -> ConnectorResult:
+        url = f"{self.base_url}/rest/api/3/myself"
+        await self._guard(url)
+        async with self._client() as c:
+            resp = await c.get(url, auth=self.auth)
+        return self._result(resp)
+
+    def issue(self, a: dict[str, Any]) -> dict[str, Any]:
+        def para(text: str) -> dict[str, Any]:
+            return {"type": "paragraph", "content": [{"type": "text", "text": text[:2000]}]}
+
+        lines = [a["explanation"] or a["title"], f"Rule {a['rule_id']}, risk {a['risk_score']}, session {a['session_id']}."]
+        if a.get("agent_framework"):
+            lines.append(f"Offensive AI agent: {a['agent_framework']} ({a.get('agent_tier')}).")
+        if a.get("source_ip"):
+            lines.append(f"Source address: {a['source_ip']}.")
+        if a["mitre_mappings"]:
+            lines.append("MITRE ATT&CK: " + ", ".join(a["mitre_mappings"]))
+        return {"fields": {
+            "project": {"key": self.project_key},
+            "issuetype": {"name": self.issue_type},
+            "summary": f"DECOYNTRA: {a['title']}"[:250],
+            "labels": ["decoyntra", f"severity-{a['severity']}"] + (["offensive-ai-agent"] if a.get("agent_framework") else []),
+            "description": {"type": "doc", "version": 1, "content": [para(t) for t in lines]},
+        }}
+
+    async def send_alerts(self, alerts: list[dict[str, Any]]) -> ConnectorResult:
+        url = f"{self.base_url}/rest/api/3/issue"
+        await self._guard(url)
+        keys = []
+        async with self._client() as c:
+            for raw in alerts[:50]:
+                resp = await c.post(url, json=self.issue(canonical_alert(raw)), auth=self.auth)
+                if resp.status_code >= 300:
+                    return self._result(resp, sent=len(keys))
+                keys.append(resp.json().get("key"))
+        return ConnectorResult(True, self.type_name, f"created {', '.join(k for k in keys if k)}", status_code=201, sent=len(keys))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Enforcement: CrowdStrike Falcon (custom IOCs) and Cloudflare (IP lists)
+# ---------------------------------------------------------------------------------------------------------------------
+
+FALCON_HOSTS = {"api.crowdstrike.com", "api.us-2.crowdstrike.com", "api.eu-1.crowdstrike.com", "api.laggar.gcw.crowdstrike.com"}
+
+
+def _indicator_values(objects: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
+    """(type, value, description) for network/file indicators from STIX objects (catalog or tenant)."""
+    out = []
+    for obj in objects:
+        if obj.get("type") != "indicator":
+            continue
+        m = obj.get("x_decoyntra_match")
+        if isinstance(m, dict) and m.get("field") == "ip" and m.get("op") == "equals":
+            out.append(("ipv6" if ":" in m["value"] else "ipv4", m["value"], obj.get("name", "")))
+            continue
+        for itype, value in stix_pattern_to_decoyntra(obj.get("pattern", "")):
+            if itype in {"ipv4", "ipv6", "domain", "md5", "sha256"}:
+                out.append((itype, value, obj.get("name", "")))
+    seen, dedup = set(), []
+    for t in out:
+        if (t[0], t[1]) not in seen:
+            seen.add((t[0], t[1]))
+            dedup.append(t)
+    return dedup
+
+
+class FalconConnector(BaseLiveConnector):
+    type_name = "crowdstrike_falcon"
+    capabilities = frozenset({"push_indicators"})
+
+    def __init__(self, client_id: str, client_secret: str, base_url: str = "https://api.crowdstrike.com",
+                 action: str = "detect", **kw: Any) -> None:
+        super().__init__(**kw)
+        if urlparse(base_url).hostname not in FALCON_HOSTS or urlparse(base_url).scheme != "https":
+            raise ConnectorError(f"Falcon base URL must be one of: {', '.join(sorted(FALCON_HOSTS))}.")
+        if action not in {"detect", "prevent", "no_action"}:
+            raise ConnectorError("Falcon action must be detect, prevent or no_action.")
+        self.base_url = base_url.rstrip("/")
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.action = action
+
+    async def _token(self, c: httpx.AsyncClient) -> str:
+        resp = await c.post(f"{self.base_url}/oauth2/token", data={"client_id": self.client_id, "client_secret": self.client_secret})
+        if resp.status_code >= 300:
+            raise ConnectorError(f"Falcon OAuth2 failed: HTTP {resp.status_code}")
+        return resp.json()["access_token"]
+
+    async def check(self) -> ConnectorResult:
+        async with self._client() as c:
+            await self._token(c)
+        return ConnectorResult(True, self.type_name, "OAuth2 client credentials accepted")
+
+    async def push_indicators(self, stix_objects: list[dict[str, Any]]) -> ConnectorResult:
+        values = _indicator_values(stix_objects)
+        if not values:
+            return ConnectorResult(True, self.type_name, "no Falcon-compatible indicators (IP, domain, hash)")
+        url = f"{self.base_url}/iocs/entities/indicators/v1"
+        await self._guard(url)
+        expiration = datetime.fromtimestamp(time.time() + 30 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        sent = 0
+        async with self._client() as c:
+            token = await self._token(c)
+            for i in range(0, len(values), 200):
+                batch = [{
+                    "type": t, "value": v, "action": self.action, "severity": "high", "source": "DECOYNTRA",
+                    "description": d[:200] or "Observed by DECOYNTRA deception", "platforms": ["windows", "mac", "linux"],
+                    "applied_globally": True, "expiration": expiration, "tags": ["decoyntra"],
+                } for t, v, d in values[i:i + 200]]
+                resp = await c.post(url, json={"indicators": batch, "comment": "DECOYNTRA deception intel"},
+                                    headers={"Authorization": f"Bearer {token}"}, params={"ignore_warnings": "true"})
+                if resp.status_code >= 300:
+                    return self._result(resp, sent=sent)
+                sent += len(batch)
+        return ConnectorResult(True, self.type_name, f"uploaded {sent} IOC(s) with action {self.action}, expiring in 30 days",
+                               status_code=201, sent=sent)
+
+
+class CloudflareConnector(BaseLiveConnector):
+    """Adds attacker addresses to a Cloudflare account-level IP list referenced by your WAF custom rule."""
+
+    type_name = "cloudflare"
+    capabilities = frozenset({"push_indicators"})
+    API = "https://api.cloudflare.com/client/v4"
+
+    def __init__(self, account_id: str, list_id: str, api_token: str, **kw: Any) -> None:
+        super().__init__(**kw)
+        for label, value in (("account_id", account_id), ("list_id", list_id)):
+            if not re.fullmatch(r"[0-9a-f]{32}", value):
+                raise ConnectorError(f"Cloudflare {label} must be a 32-character hex id.")
+        self.account_id = account_id
+        self.list_id = list_id
+        self.api_token = api_token
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.api_token}"}
+
+    async def check(self) -> ConnectorResult:
+        url = f"{self.API}/accounts/{self.account_id}/rules/lists/{self.list_id}"
+        await self._guard(url)
+        async with self._client() as c:
+            resp = await c.get(url, headers=self._headers())
+        if resp.status_code < 300:
+            info = resp.json().get("result", {})
+            if info.get("kind") not in (None, "ip"):
+                return self._result(resp, ok=False, detail=f"List kind is '{info.get('kind')}', expected 'ip'.")
+            return self._result(resp, detail=f"IP list '{info.get('name', self.list_id)}' reachable, {info.get('num_items', '?')} items")
+        return self._result(resp)
+
+    async def push_indicators(self, stix_objects: list[dict[str, Any]]) -> ConnectorResult:
+        ips = [(v, d) for t, v, d in _indicator_values(stix_objects) if t in {"ipv4", "ipv6"}]
+        if not ips:
+            return ConnectorResult(True, self.type_name, "no IP indicators to add")
+        url = f"{self.API}/accounts/{self.account_id}/rules/lists/{self.list_id}/items"
+        await self._guard(url)
+        items = [{"ip": ip, "comment": f"DECOYNTRA: {d}"[:500]} for ip, d in ips[:1000]]
+        async with self._client() as c:
+            resp = await c.post(url, json=items, headers=self._headers())
+        detail = None
+        if resp.status_code < 300:
+            op = (resp.json().get("result") or {}).get("operation_id")
+            detail = f"queued {len(items)} address(es) (bulk operation {op})"
+        return self._result(resp, sent=len(items), detail=detail)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# GitHub: deception-as-code (decoy files proposed through pull requests)
+# ---------------------------------------------------------------------------------------------------------------------
+
+class GitHubConnector(BaseLiveConnector):
+    type_name = "github"
+    capabilities = frozenset({"code_deception"})
+
+    def __init__(self, token: str, base_url: str = "https://api.github.com", owner: str | None = None, **kw: Any) -> None:
+        super().__init__(**kw)
+        validate_target_url(base_url, self.allow_private)
+        if owner and not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", owner):
+            raise ConnectorError("Invalid GitHub owner/organisation name.")
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.owner = owner
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+
+    @staticmethod
+    def _repo(repo: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}", repo):
+            raise ConnectorError("Repository must look like owner/name.")
+        return repo
+
+    async def _req(self, c: httpx.AsyncClient, method: str, path: str, **kw: Any) -> httpx.Response:
+        url = f"{self.base_url}{path}"
+        await self._guard(url)
+        return await c.request(method, url, headers=self._headers(), **kw)
+
+    async def check(self) -> ConnectorResult:
+        async with self._client() as c:
+            resp = await self._req(c, "GET", "/user")
+        if resp.status_code < 300:
+            return self._result(resp, detail=f"authenticated as {resp.json().get('login')}")
+        return self._result(resp)
+
+    async def list_repositories(self, limit: int = 100) -> list[dict[str, Any]]:
+        async with self._client() as c:
+            path = f"/orgs/{self.owner}/repos" if self.owner else "/user/repos"
+            resp = await self._req(c, "GET", path, params={"per_page": str(min(limit, 100)), "sort": "pushed"})
+            if resp.status_code == 404 and self.owner:  # owner is a user, not an org
+                resp = await self._req(c, "GET", f"/users/{self.owner}/repos", params={"per_page": str(min(limit, 100)), "sort": "pushed"})
+        if resp.status_code >= 300:
+            raise ConnectorError(f"GitHub repository listing failed: HTTP {resp.status_code}")
+        return [
+            {"full_name": r["full_name"], "default_branch": r.get("default_branch", "main"), "private": r.get("private", False),
+             "pushed_at": r.get("pushed_at"), "can_push": (r.get("permissions") or {}).get("push", False)}
+            for r in resp.json()
+        ]
+
+    async def propose_file(self, repo: str, base_branch: str | None, branch: str, path: str, content: str,
+                           title: str, body: str, commit_message: str) -> dict[str, Any]:
+        """Create branch → commit one file → open PR. Never writes to the base branch."""
+        import base64
+
+        repo = self._repo(repo)
+        if not re.fullmatch(r"[A-Za-z0-9._/-]{1,300}", path) or ".." in path or path.startswith(("/", ".github/")):
+            raise ConnectorError("Unsafe decoy path (workflows and absolute/parent paths are refused).")
+        async with self._client() as c:
+            if not base_branch:
+                meta = await self._req(c, "GET", f"/repos/{repo}")
+                if meta.status_code >= 300:
+                    raise ConnectorError(f"Repository not accessible: HTTP {meta.status_code}")
+                base_branch = meta.json().get("default_branch", "main")
+            ref = await self._req(c, "GET", f"/repos/{repo}/git/ref/heads/{quote(base_branch, safe='')}")
+            if ref.status_code >= 300:
+                raise ConnectorError(f"Base branch '{base_branch}' not found: HTTP {ref.status_code}")
+            sha = ref.json()["object"]["sha"]
+            created = await self._req(c, "POST", f"/repos/{repo}/git/refs", json={"ref": f"refs/heads/{branch}", "sha": sha})
+            if created.status_code >= 300:
+                raise ConnectorError(f"Could not create branch: HTTP {created.status_code} {created.text[:200]}")
+            put = await self._req(c, "PUT", f"/repos/{repo}/contents/{quote(path)}", json={
+                "message": commit_message, "branch": branch, "content": base64.b64encode(content.encode()).decode(),
+            })
+            if put.status_code >= 300:
+                raise ConnectorError(f"Could not commit decoy file: HTTP {put.status_code} {put.text[:200]}")
+            pr = await self._req(c, "POST", f"/repos/{repo}/pulls", json={"title": title, "head": branch, "base": base_branch, "body": body})
+            if pr.status_code >= 300:
+                raise ConnectorError(f"Could not open pull request: HTTP {pr.status_code} {pr.text[:200]}")
+            data = pr.json()
+        return {"base_branch": base_branch, "number": data["number"], "url": data["html_url"]}
+
+    async def pull_request_state(self, repo: str, number: int) -> str:
+        async with self._client() as c:
+            resp = await self._req(c, "GET", f"/repos/{self._repo(repo)}/pulls/{int(number)}")
+        if resp.status_code >= 300:
+            raise ConnectorError(f"Pull request lookup failed: HTTP {resp.status_code}")
+        d = resp.json()
+        return "merged" if d.get("merged") else ("pr_open" if d.get("state") == "open" else "closed")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # STIX pattern flattening
 # ---------------------------------------------------------------------------------------------------------------------
 
@@ -634,6 +1082,26 @@ CONNECTOR_SPECS: dict[str, dict[str, Any]] = {
                      "config": ["api_root_url", "collection_id", "username"], "required": ["api_root_url", "collection_id"],
                      "secrets": ["password", "api_key"]},
 }
+
+
+CONNECTOR_SPECS.update({
+    "webhook": {"cls": WebhookConnector2, "name": "Webhook (HMAC-signed)", "config": [], "required": [],
+                "secrets": ["url", "signing_secret"], "required_secrets": ["url"]},
+    "slack": {"cls": SlackConnector, "name": "Slack", "config": [], "required": [], "secrets": ["webhook_url"],
+              "required_secrets": ["webhook_url"]},
+    "teams": {"cls": TeamsConnector, "name": "Microsoft Teams", "config": [], "required": [], "secrets": ["webhook_url"],
+              "required_secrets": ["webhook_url"]},
+    "pagerduty": {"cls": PagerDutyConnector, "name": "PagerDuty", "config": [], "required": [], "secrets": ["routing_key"],
+                  "required_secrets": ["routing_key"]},
+    "jira": {"cls": JiraConnector, "name": "Jira", "config": ["base_url", "email", "project_key", "issue_type"],
+             "required": ["base_url", "email", "project_key"], "secrets": ["api_token"], "required_secrets": ["api_token"]},
+    "crowdstrike_falcon": {"cls": FalconConnector, "name": "CrowdStrike Falcon", "config": ["base_url", "client_id", "action"],
+                           "required": ["client_id"], "secrets": ["client_secret"], "required_secrets": ["client_secret"]},
+    "cloudflare": {"cls": CloudflareConnector, "name": "Cloudflare", "config": ["account_id", "list_id"],
+                   "required": ["account_id", "list_id"], "secrets": ["api_token"], "required_secrets": ["api_token"]},
+    "github": {"cls": GitHubConnector, "name": "GitHub", "config": ["base_url", "owner"], "required": [],
+               "secrets": ["token"], "required_secrets": ["token"]},
+})
 
 
 def build_connector(connector_type: str, config: dict[str, Any], secrets: dict[str, Any], *,

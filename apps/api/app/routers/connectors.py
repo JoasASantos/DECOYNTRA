@@ -11,7 +11,7 @@ from agent_stix import catalog_to_stix, tenant_indicators_to_stix
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from integration_connectors import CONNECTOR_SPECS, ConnectorError, build_connector
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select, update
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -66,7 +66,8 @@ class ConnectorUpdate(BaseModel):
 
 
 class PushIndicatorsRequest(BaseModel):
-    scope: Literal["agent_catalog", "tenant"] = "agent_catalog"
+    scope: Literal["agent_catalog", "tenant", "observed_attackers"] = "agent_catalog"
+    min_risk: int = Field(default=75, ge=0, le=100)
     tiers: list[Literal["T1", "T2", "T3"]] = Field(default_factory=lambda: ["T1", "T2"])
     limit: int = Field(default=2000, ge=1, le=10_000)
 
@@ -303,6 +304,26 @@ async def send_recent_alerts(
     return result.summary() if result else {"ok": False, "connector": row.connector_type, "detail": error}
 
 
+def _observed_attacker_objects(db: Session, tenant_id: str, min_risk: int, limit: int) -> list[dict[str, Any]]:
+    """Source addresses of sessions whose detections reached min_risk: what actually attacked your lures."""
+    risky_sessions = select(SentinelAlert.session_id).where(SentinelAlert.tenant_id == tenant_id, SentinelAlert.risk_score >= min_risk)
+    rows = db.execute(
+        select(DeceptionEventRecord.source_ip, func.max(SentinelAlert.risk_score), func.max(SentinelAlert.agent_framework))
+        .join(SentinelAlert, (SentinelAlert.session_id == DeceptionEventRecord.session_id) & (SentinelAlert.tenant_id == tenant_id))
+        .where(DeceptionEventRecord.tenant_id == tenant_id, DeceptionEventRecord.session_id.in_(risky_sessions))
+        .group_by(DeceptionEventRecord.source_ip)
+        .limit(limit)
+    ).all()
+    inds = []
+    for ip, risk, framework in rows:
+        if not ip or ip in {"0.0.0.0", "unknown"}:
+            continue
+        kind = "ipv6" if ":" in ip else "ipv4"
+        inds.append({"indicator_type": kind, "value": ip, "confidence": min(1.0, (risk or 75) / 100), "source": "deception",
+                     "notes": f"Attacked a DECOYNTRA lure, risk {risk}" + (f", AI agent {framework}" if framework else "")})
+    return tenant_indicators_to_stix(tenant_id, inds)
+
+
 @router.post("/{connector_id}/push-indicators")
 async def push_indicators(
     connector_id: str,
@@ -314,6 +335,8 @@ async def push_indicators(
     _require_capability(row, "push_indicators")
     if payload.scope == "agent_catalog":
         objects = catalog_to_stix(default_catalog(), tiers=set(payload.tiers), limit=payload.limit)
+    elif payload.scope == "observed_attackers":
+        objects = _observed_attacker_objects(db, principal.tenant_id, payload.min_risk, payload.limit)
     else:
         inds = db.scalars(select(ThreatIndicatorRecord).where(ThreatIndicatorRecord.tenant_id == principal.tenant_id)
                           .limit(payload.limit)).all()

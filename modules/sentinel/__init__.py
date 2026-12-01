@@ -34,11 +34,78 @@ class SentinelEngine:
         distinct_paths_in_session: int = 1,
         agent_hits: list[dict[str, Any]] | None = None,
         agent_verdict: dict[str, Any] | None = None,
+        canary_reuse: list[dict[str, Any]] | None = None,
     ) -> SentinelFinding | None:
-        base = self._evaluate_base(event, session_event_count, distinct_paths_in_session)
-        if not agent_hits or not agent_verdict:
-            return base
-        return self._apply_agent_fingerprint(base, agent_hits, agent_verdict)
+        finding = self._evaluate_base(event, session_event_count, distinct_paths_in_session)
+        if agent_hits and agent_verdict:
+            finding = self._apply_agent_fingerprint(finding, agent_hits, agent_verdict)
+        if canary_reuse:
+            finding = self._apply_canary_reuse(finding, canary_reuse)
+        return finding
+
+    @staticmethod
+    def _apply_canary_reuse(base: SentinelFinding | None, reuse: list[dict[str, Any]]) -> SentinelFinding:
+        """Bait came back. Code-planted canaries prove a repository leaked; session canaries tie activity together."""
+        repo = [r for r in reuse if r["origin_kind"] == "repository"]
+        cross = [r for r in reuse if r["origin_kind"] == "session" and not r["same_session"]]
+        facts = [
+            f"Canary {r['token_hint']} issued to {r['label'] or 'a session'}"
+            + (f" from {r['origin_ip']}" if r.get("origin_ip") else "")
+            + " was presented again."
+            for r in reuse[:6]
+        ]
+        prior_facts = base.observed_facts if base else []
+        prior_mitre = base.mitre_mappings if base else []
+        if repo:
+            where = ", ".join(sorted({r["label"] for r in repo}))
+            return SentinelFinding(
+                rule_id="SENTINEL-CANARY-002",
+                title="Source-code honeytoken used",
+                severity=Severity.CRITICAL,
+                risk_score=99,
+                confidence=0.99,
+                observed_facts=prior_facts + facts,
+                inferred_objectives=[{
+                    "hypothesis": "Repository contents were exfiltrated, scanned or fed to an agent, and the planted credential was tried",
+                    "confidence": "high",
+                    "note": f"Planted in {where}. No legitimate workflow uses these credentials.",
+                }] + (base.inferred_objectives if base else []),
+                mitre_mappings=sorted(set(prior_mitre) | {"T1552.001", "T1213.003", "T1078"}),
+                explanation=f"A credential that exists only inside {where} reached a deception asset.",
+            )
+        if cross:
+            return SentinelFinding(
+                rule_id="SENTINEL-CANARY-001",
+                title="Harvested decoy credential replayed from another session",
+                severity=Severity.CRITICAL,
+                risk_score=97,
+                confidence=0.97,
+                observed_facts=prior_facts + facts,
+                inferred_objectives=[{
+                    "hypothesis": "Same operator or toolchain across sessions/addresses (infrastructure rotation or hand-off)",
+                    "confidence": "high",
+                    "note": "The token was only ever served to the originating session.",
+                }] + (base.inferred_objectives if base else []),
+                mitre_mappings=sorted(set(prior_mitre) | {"T1552", "T1078"}),
+                explanation="A canary served to one adversary session was presented by a different session, linking them.",
+            )
+        if base and base.risk_score >= 88:
+            return replace(base, observed_facts=prior_facts + facts, mitre_mappings=sorted(set(prior_mitre) | {"T1552"}))
+        return SentinelFinding(
+            rule_id="SENTINEL-CANARY-003",
+            title="Adversary consumed decoy credential",
+            severity=Severity.HIGH,
+            risk_score=88,
+            confidence=0.93,
+            observed_facts=prior_facts + facts,
+            inferred_objectives=[{
+                "hypothesis": "Automated harvesting loop: credentials found in responses are immediately tried",
+                "confidence": "high",
+                "note": "Typical of autonomous agents that parse and reuse everything they read.",
+            }],
+            mitre_mappings=sorted(set(prior_mitre) | {"T1552"}),
+            explanation="The session re-used a synthetic credential that the lure had planted in an earlier response.",
+        )
 
     @staticmethod
     def _apply_agent_fingerprint(

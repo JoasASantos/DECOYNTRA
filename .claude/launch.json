@@ -12,6 +12,12 @@
       "runtimeExecutable": "/opt/DECOYNTRA/scripts/dev_web.sh",
       "runtimeArgs": [],
       "port": 5173
+    },
+    {
+      "name": "runtime",
+      "runtimeExecutable": "/opt/DECOYNTRA/scripts/dev_runtime.sh",
+      "runtimeArgs": [],
+      "port": 8081
     }
   ]
 }
