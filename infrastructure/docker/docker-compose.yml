@@ -1,0 +1,146 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: decoyntra-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-decoyntra}
+      POSTGRES_USER: ${POSTGRES_USER:-decoyntra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-decoyntra_dev_change_me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-decoyntra} -d ${POSTGRES_DB:-decoyntra}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - control_plane_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: decoyntra-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - control_plane_net
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.api
+    container_name: decoyntra-api
+    environment:
+      DECOYNTRA_ENV: ${DECOYNTRA_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-change-in-production-32bytes-min}
+      SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
+      DEPLOYMENT_CONTROLLER_URL: http://deployment-controller:8090
+      CORS_ORIGINS: http://localhost:3000,http://localhost:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    networks:
+      - control_plane_net
+      - dmz_ingest_net
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.worker
+    container_name: decoyntra-worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - control_plane_net
+
+  deployment-controller:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.controller
+    container_name: decoyntra-deployment-controller
+    environment:
+      DECEPTION_RUNTIME_URL: http://deception-runtime:8081
+      CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-dev-controller-token-change-me}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - control_plane_net
+      - deception_net
+
+  deception-runtime:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.runtime
+    container_name: decoyntra-deception-runtime
+    environment:
+      CONTROL_PLANE_INGEST_URL: http://api:8000/api/v1/ingest/events
+      SENSOR_ID: runtime-edge-01
+      SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
+      CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-dev-controller-token-change-me}
+    read_only: true
+    tmpfs:
+      - /tmp:size=32M,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "8081:8081"
+    networks:
+      - deception_net
+      - dmz_ingest_net
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+    container_name: decoyntra-web
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    networks:
+      - control_plane_net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: decoyntra-prometheus
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - control_plane_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  control_plane_net:
+    driver: bridge
+  dmz_ingest_net:
+    driver: bridge
+  deception_net:
+    driver: bridge
+    internal: true

@@ -1,0 +1,39 @@
+# DECOYNTRA — Database Schema & API Contracts
+
+## 1. Core PostgreSQL Schema (Multi-Tenant + RLS)
+
+Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id)` and PostgreSQL RLS policies:
+`CREATE POLICY tenant_isolation ON <table> USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);`
+
+### Tables
+1. `tenants`: `id (PK)`, `name`, `slug (unique)`, `is_demo (bool)`, `retention_days`, `settings_json`, `created_at`
+2. `users`: `id (PK)`, `tenant_id (FK)`, `email (unique per tenant)`, `full_name`, `password_hash (Argon2id)`, `role (administrator|operator|analyst|viewer)`, `is_active`, `created_at`
+3. `deception_campaigns`: `id (PK)`, `tenant_id (FK)`, `name`, `objective`, `status (draft|active|paused|archived)`, `version`, `effectiveness_score`, `created_by`, `created_at`, `updated_at`
+4. `deception_assets`: `id (PK)`, `tenant_id (FK)`, `campaign_id (FK nullable)`, `name`, `asset_type (synthetic_http|synthetic_rest_api|simulated_admin|synthetic_document|honeytoken|cloud_metadata|ai_service|mcp_endpoint)`, `template_id`, `deployment_location`, `endpoint_path`, `risk_context`, `health_status (healthy|degraded|offline|pending)`, `isolation_status (isolated|enforced|pending)`, `lifecycle_status (draft|deployed|paused|retired)`, `config_version`, `config_json`, `tags_json`, `sensor_id`, `last_interaction_at`, `created_at`, `updated_at`
+5. `deception_events`: `id (PK)`, `tenant_id (FK)`, `event_id (unique)`, `idempotency_key (unique per tenant)`, `sensor_id`, `asset_id (FK)`, `campaign_id`, `session_id`, `source_ip`, `source_metadata_json`, `event_category`, `event_action`, `severity (low|medium|high|critical)`, `detection_confidence (float)`, `mitre_tactics_json`, `mitre_techniques_json`, `policy_decision`, `redacted_payload_json`, `schema_version`, `occurred_at`, `ingested_at`
+6. `sentinel_alerts`: `id (PK)`, `tenant_id (FK)`, `asset_id (FK)`, `session_id`, `rule_id`, `title`, `severity`, `risk_score (0-100)`, `confidence (0-1)`, `observed_facts_json`, `inferred_objectives_json`, `mitre_mappings_json`, `status (open|investigating|contained|resolved|false_positive)`, `analyst_notes`, `created_at`, `updated_at`
+7. `defensive_recommendations`: `id (PK)`, `tenant_id (FK)`, `source_module (mirage|sentinel|cortex|morph)`, `agent_name`, `action_type`, `target_asset_id`, `title`, `rationale`, `scope_json`, `preconditions_json`, `rollback_strategy`, `risk_level`, `requires_approval (bool)`, `policy_status (passed|blocked|requires_approval)`, `policy_reasons_json`, `approval_status (pending|approved|rejected|executed|expired)`, `approved_by`, `expires_at`, `created_at`
+8. `ai_execution_logs`: `id (PK)`, `tenant_id (FK)`, `agent_name`, `provider`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `status`, `output_schema_valid`, `created_at`
+9. `audit_logs`: `id (PK)`, `tenant_id (FK)`, `actor_id`, `actor_role`, `action`, `resource_type`, `resource_id`, `outcome`, `details_json`, `prev_hash`, `entry_hash`, `created_at`
+
+## 2. REST & WebSocket API Contracts (`/api/v1`)
+
+- `GET /healthz` — Liveness & readiness (DB + Redis status).
+- `POST /api/v1/auth/register` — Register tenant + initial administrator (or user in tenant).
+- `POST /api/v1/auth/login` — Authenticate with Argon2id, return access token (+ optional HttpOnly cookie + CSRF token).
+- `GET /api/v1/auth/me` — Current user & tenant context.
+- `GET /api/v1/tenants/current` / `POST /api/v1/tenants` — Tenant inspection & creation.
+- `GET /api/v1/mirage/templates` — Built-in & versioned deception templates.
+- `GET/POST /api/v1/mirage/campaigns` — Campaign management.
+- `GET/POST /api/v1/mirage/assets`, `POST /api/v1/mirage/assets/{id}/deploy`, `POST /api/v1/mirage/assets/{id}/retire` — Asset inventory & lifecycle.
+- `POST /api/v1/ingest/events` — Sensor-authenticated event ingestion (validation, redaction, idempotency, Redis Stream push).
+- `GET /api/v1/telemetry/events` — Tenant-scoped event exploration & filtering.
+- `GET /api/v1/sentinel/alerts`, `PATCH /api/v1/sentinel/alerts/{id}` — Alerts, status transitions, analyst notes.
+- `GET /api/v1/sentinel/sessions` — Correlated session timelines & risk scores.
+- `POST /api/v1/cortex/analyze` — Trigger CORTEX recommendation-only defensive analysis (deterministic or configured LLM).
+- `GET /api/v1/cortex/agents` — Agent registry, permissions, budgets, and AI provider config.
+- `GET /api/v1/approvals`, `POST /api/v1/approvals/{id}/decide` — Policy-validated approval queue.
+- `GET /api/v1/audit-logs`, `GET /api/v1/audit-logs/verify` — Tamper-evident audit logs & hash-chain verification.
+- `GET /api/v1/metrics/command-center` — Live aggregated telemetry KPIs & experimental AFI summary.
+- `GET /api/v1/modules/roadmap` — Status of all 10 DECOYNTRA modules (Active vs Planned).
+- `WS /ws/telemetry?token=...` — Real-time tenant-isolated event & alert stream.

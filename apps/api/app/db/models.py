@@ -1,0 +1,192 @@
+"""SQLAlchemy 2.0 multi-tenant ORM models for DECOYNTRA Control Plane."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def new_uuid() -> str:
+    return str(uuid4())
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Tenant(Base):
+    __tablename__ = "tenants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    retention_days: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
+    settings_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("tenant_id", "email", name="uq_user_tenant_email"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="analyst", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DeceptionCampaign(Base):
+    __tablename__ = "deception_campaigns"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    objective: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="active", nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    effectiveness_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DeceptionAsset(Base):
+    __tablename__ = "deception_assets"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    campaign_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("deception_campaigns.id", ondelete="SET NULL"), nullable=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    asset_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    template_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    deployment_location: Mapped[str] = mapped_column(String(120), default="isolated-deception-net", nullable=False)
+    endpoint_path: Mapped[str] = mapped_column(String(255), nullable=False)
+    risk_context: Mapped[str] = mapped_column(String(255), default="Internal perimeter lure", nullable=False)
+    health_status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False)
+    isolation_status: Mapped[str] = mapped_column(String(32), default="enforced", nullable=False)
+    lifecycle_status: Mapped[str] = mapped_column(String(32), default="draft", nullable=False)
+    config_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    tags_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    sensor_id: Mapped[str] = mapped_column(String(100), default="runtime-edge-01", nullable=False)
+    last_interaction_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DeceptionEventRecord(Base):
+    __tablename__ = "deception_events"
+    __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key", name="uq_event_tenant_idempotency"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    sensor_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    campaign_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    session_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    source_ip: Mapped[str] = mapped_column(String(64), default="0.0.0.0", nullable=False)
+    source_metadata_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    event_category: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_action: Mapped[str] = mapped_column(String(120), nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), default="low", nullable=False)
+    detection_confidence: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
+    mitre_tactics_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    mitre_techniques_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    policy_decision: Mapped[str] = mapped_column(String(64), default="observe", nullable=False)
+    redacted_payload_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), default="1.0.0", nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class SentinelAlert(Base):
+    __tablename__ = "sentinel_alerts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), nullable=False)
+    risk_score: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=0.7, nullable=False)
+    observed_facts_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    inferred_objectives_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    mitre_mappings_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="open", nullable=False)
+    analyst_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DefensiveRecommendation(Base):
+    __tablename__ = "defensive_recommendations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_module: Mapped[str] = mapped_column(String(32), nullable=False)
+    agent_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    action_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    target_asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    scope_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    preconditions_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    rollback_strategy: Mapped[str] = mapped_column(Text, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(24), default="medium", nullable=False)
+    requires_approval: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    policy_status: Mapped[str] = mapped_column(String(32), default="requires_approval", nullable=False)
+    policy_reasons_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    approval_status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False)
+    approved_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AIExecutionLog(Base):
+    __tablename__ = "ai_execution_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    provider: Mapped[str] = mapped_column(String(48), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="completed", nullable=False)
+    output_schema_valid: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    action: Mapped[str] = mapped_column(String(120), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(32), default="success", nullable=False)
+    details_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

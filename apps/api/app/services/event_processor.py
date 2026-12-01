@@ -1,0 +1,203 @@
+"""Core event processing pipeline: validation, redaction, idempotency, SENTINEL evaluation, and WS broadcast."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+from event_schema import DeceptionEvent
+from sentinel import SentinelEngine
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.observability import INGESTED_EVENTS_TOTAL, SENTINEL_ALERTS_TOTAL
+from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord, SentinelAlert
+from app.db.session import set_tenant_rls_context
+from app.services.audit import record_audit_event
+from app.ws.manager import ws_manager
+from mirage import MirageService
+
+sentinel_engine = SentinelEngine()
+mirage_service = MirageService()
+
+
+async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dict[str, Any]:
+    """Persist a redacted deception event idempotently, evaluate SENTINEL rules, and notify WebSocket subscribers."""
+    event = raw_event.sanitized_copy()
+    set_tenant_rls_context(db, event.tenant_id)
+
+    # Verify asset belongs to the claimed tenant (Control Plane never blindly trusts Data Plane claims)
+    asset = db.scalars(
+        select(DeceptionAsset).where(DeceptionAsset.id == event.asset_id, DeceptionAsset.tenant_id == event.tenant_id)
+    ).first()
+    if asset is None:
+        raise ValueError(f"Asset '{event.asset_id}' not found for tenant '{event.tenant_id}'.")
+
+    # Idempotency / duplicate event detection
+    existing = db.scalars(
+        select(DeceptionEventRecord).where(
+            DeceptionEventRecord.tenant_id == event.tenant_id,
+            DeceptionEventRecord.idempotency_key == event.idempotency_key,
+        )
+    ).first()
+    if existing is not None:
+        return {"status": "duplicate", "event_id": existing.event_id, "alert_id": None}
+
+    # Session statistics prior to insertion
+    session_events = db.scalars(
+        select(DeceptionEventRecord).where(
+            DeceptionEventRecord.tenant_id == event.tenant_id,
+            DeceptionEventRecord.session_id == event.session_id,
+        )
+    ).all()
+    session_count = len(session_events) + 1
+    distinct_paths = {
+        str(json.loads(ev.redacted_payload_json).get("path", "/")) for ev in session_events
+    }
+    distinct_paths.add(str(event.redacted_payload.get("path", "/")))
+
+    finding = sentinel_engine.evaluate_event(
+        event,
+        session_event_count=session_count,
+        distinct_paths_in_session=len(distinct_paths),
+    )
+
+    record = DeceptionEventRecord(
+        tenant_id=event.tenant_id,
+        event_id=event.event_id,
+        idempotency_key=event.idempotency_key,
+        sensor_id=event.sensor_id,
+        asset_id=event.asset_id,
+        campaign_id=event.campaign_id or asset.campaign_id,
+        session_id=event.session_id,
+        source_ip=str(event.source_metadata.get("source_ip", "0.0.0.0"))[:64],
+        source_metadata_json=json.dumps(event.source_metadata),
+        event_category=event.event_category.value,
+        event_action=event.event_action,
+        severity=finding.severity.value if finding else event.severity.value,
+        detection_confidence=finding.confidence if finding else event.detection_confidence,
+        mitre_tactics_json=json.dumps(event.mitre_tactics),
+        mitre_techniques_json=json.dumps(finding.mitre_mappings if finding else event.mitre_techniques),
+        policy_decision=event.policy_decision,
+        redacted_payload_json=json.dumps(event.redacted_payload),
+        schema_version=event.schema_version,
+        occurred_at=event.timestamp,
+        ingested_at=datetime.now(timezone.utc),
+    )
+    db.add(record)
+
+    asset.last_interaction_at = datetime.now(timezone.utc)
+    asset.health_status = "healthy"
+
+    alert_payload: dict[str, Any] | None = None
+    if finding is not None:
+        alert = SentinelAlert(
+            tenant_id=event.tenant_id,
+            asset_id=event.asset_id,
+            session_id=event.session_id,
+            rule_id=finding.rule_id,
+            title=finding.title,
+            severity=finding.severity.value,
+            risk_score=finding.risk_score,
+            confidence=finding.confidence,
+            observed_facts_json=json.dumps(finding.observed_facts),
+            inferred_objectives_json=json.dumps(finding.inferred_objectives),
+            mitre_mappings_json=json.dumps(finding.mitre_mappings),
+            explanation=finding.explanation,
+            status="open",
+        )
+        db.add(alert)
+        db.flush()
+        SENTINEL_ALERTS_TOTAL.labels(
+            tenant_id=event.tenant_id,
+            severity=finding.severity.value,
+            rule_id=finding.rule_id,
+        ).inc()
+        alert_payload = {
+            "id": alert.id,
+            "rule_id": alert.rule_id,
+            "title": alert.title,
+            "severity": alert.severity,
+            "risk_score": alert.risk_score,
+            "confidence": alert.confidence,
+            "session_id": alert.session_id,
+            "asset_id": alert.asset_id,
+            "mitre_mappings": finding.mitre_mappings,
+            "created_at": alert.created_at.isoformat(),
+        }
+
+    # Update campaign effectiveness if linked
+    if record.campaign_id:
+        campaign = db.scalars(
+            select(DeceptionCampaign).where(
+                DeceptionCampaign.id == record.campaign_id,
+                DeceptionCampaign.tenant_id == event.tenant_id,
+            )
+        ).first()
+        if campaign:
+            ev_count = db.scalar(
+                select(func.count(DeceptionEventRecord.id)).where(
+                    DeceptionEventRecord.tenant_id == event.tenant_id,
+                    DeceptionEventRecord.campaign_id == campaign.id,
+                )
+            ) or 0
+            sess_count = db.scalar(
+                select(func.count(func.distinct(DeceptionEventRecord.session_id))).where(
+                    DeceptionEventRecord.tenant_id == event.tenant_id,
+                    DeceptionEventRecord.campaign_id == campaign.id,
+                )
+            ) or 0
+            high_alerts = db.scalar(
+                select(func.count(SentinelAlert.id)).where(
+                    SentinelAlert.tenant_id == event.tenant_id,
+                    SentinelAlert.severity.in_(["high", "critical"]),
+                )
+            ) or 0
+            campaign.effectiveness_score = mirage_service.calculate_campaign_effectiveness(
+                ev_count + 1, max(1, sess_count), high_alerts
+            )
+
+    record_audit_event(
+        db,
+        tenant_id=event.tenant_id,
+        actor_id=event.sensor_id,
+        actor_role="sensor",
+        action="telemetry.event.ingested",
+        resource_type="deception_event",
+        resource_id=event.event_id,
+        details={"asset_id": event.asset_id, "severity": record.severity, "rule_id": finding.rule_id if finding else None},
+    )
+    db.commit()
+
+    INGESTED_EVENTS_TOTAL.labels(
+        tenant_id=event.tenant_id,
+        category=record.event_category,
+        severity=record.severity,
+    ).inc()
+
+    ws_message = {
+        "type": "telemetry_event",
+        "event": {
+            "event_id": record.event_id,
+            "asset_id": record.asset_id,
+            "asset_name": asset.name,
+            "session_id": record.session_id,
+            "event_category": record.event_category,
+            "event_action": record.event_action,
+            "severity": record.severity,
+            "detection_confidence": record.detection_confidence,
+            "source_ip": record.source_ip,
+            "mitre_techniques": json.loads(record.mitre_techniques_json),
+            "redacted_payload": json.loads(record.redacted_payload_json),
+            "occurred_at": record.occurred_at.isoformat(),
+        },
+        "alert": alert_payload,
+    }
+    await ws_manager.broadcast_to_tenant(event.tenant_id, ws_message)
+
+    return {
+        "status": "processed",
+        "event_id": record.event_id,
+        "alert_id": alert_payload["id"] if alert_payload else None,
+    }

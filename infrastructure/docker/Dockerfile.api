@@ -1,0 +1,17 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+RUN addgroup --system --gid 10001 decoyntra && adduser --system --uid 10001 --gid 10001 decoyntra
+
+COPY pyproject.toml ./
+RUN pip install --no-cache-dir .
+
+COPY packages ./packages
+COPY modules ./modules
+COPY apps/api ./apps/api
+
+ENV PYTHONPATH=/app:/app/apps/api:/app/packages/event-schema:/app/packages/policy-engine:/app/packages/deception-sdk:/app/packages/integration-sdk:/app/modules
+USER 10001
+
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
