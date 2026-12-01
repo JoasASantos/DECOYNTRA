@@ -190,3 +190,90 @@ class AuditLog(Base):
     prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class TwinNodeRecord(Base):
+    __tablename__ = "twin_nodes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    label: Mapped[str] = mapped_column(String(160), nullable=False)
+    node_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    zone: Mapped[str] = mapped_column(String(64), nullable=False)
+    criticality: Mapped[str] = mapped_column(String(32), default="medium", nullable=False)
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    controls_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class TwinEdgeRecord(Base):
+    __tablename__ = "twin_edges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    target_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    relation: Mapped[str] = mapped_column(String(80), nullable=False)
+    observed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ExposureFindingRecord(Base):
+    __tablename__ = "exposure_findings"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    cve_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    asset_ref: Mapped[str] = mapped_column(String(160), nullable=False)
+    cvss_score: Mapped[float] = mapped_column(Float, nullable=False)
+    in_cisa_kev: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    priority_score: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    compensating_control: Mapped[str] = mapped_column(Text, nullable=False)
+    virtual_patch_recommendation: Mapped[str] = mapped_column(Text, nullable=False)
+    containment_status: Mapped[str] = mapped_column(String(32), default="open", nullable=False)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    contained_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ThreatIndicatorRecord(Base):
+    __tablename__ = "threat_indicators"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    indicator_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=0.8, nullable=False)
+    source: Mapped[str] = mapped_column(String(80), default="analyst", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ValidationRunRecord(Base):
+    __tablename__ = "validation_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    scenario_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    scenario_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    expected_rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    observed_rule_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ResearchExperimentRecord(Base):
+    __tablename__ = "research_experiments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    mode_compared: Mapped[str] = mapped_column(String(64), default="static_vs_adaptive", nullable=False)
+    static_ttd_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    adaptive_ttd_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    deception_interaction_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    false_positive_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

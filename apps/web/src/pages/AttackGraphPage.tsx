@@ -1,99 +1,114 @@
 import { useQuery } from "@tanstack/react-query";
 import { Background, Controls, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useState } from "react";
 import { apiFetch } from "../lib/api";
-import type { DeceptionAsset, SentinelAlert } from "../types";
-import { Badge, Card } from "../components/ui/primitives";
+import { Badge, Button, Card } from "../components/ui/primitives";
+
+interface AtlasGraphResponse {
+  nodes: Array<{
+    id: string;
+    label: string;
+    kind: string;
+    zone: string;
+    criticality: string;
+    observed: boolean;
+    x: number;
+    y: number;
+  }>;
+  edges: Array<{
+    id: string;
+    source: string;
+    target: string;
+    label: string;
+    observed: boolean;
+    hypothetical: boolean;
+  }>;
+  choke_points: Array<{ node_id: string; reason: string; risk_reduction_pct: number }>;
+  simulation_active: boolean;
+}
 
 export function AttackGraphPage() {
-  const { data: assets = [] } = useQuery({
-    queryKey: ["mirage-assets"],
-    queryFn: () => apiFetch<DeceptionAsset[]>("/mirage/assets"),
+  const [simulateControls, setSimulateControls] = useState(false);
+
+  const { data: graph } = useQuery({
+    queryKey: ["atlas-graph", simulateControls],
+    queryFn: () => apiFetch<AtlasGraphResponse>(`/atlas/graph?simulate_controls=${simulateControls}`),
   });
 
-  const { data: alerts = [] } = useQuery({
-    queryKey: ["sentinel-alerts"],
-    queryFn: () => apiFetch<SentinelAlert[]>("/sentinel/alerts"),
-  });
-
-  const nodes: Node[] = [
-    {
-      id: "control-plane",
-      position: { x: 40, y: 120 },
-      data: { label: "Control Plane (PostgreSQL RLS + SENTINEL)" },
-      style: {
-        background: "var(--bg-surface)",
-        color: "var(--text-primary)",
-        border: "1px solid var(--accent-primary)",
-        borderRadius: "10px",
-        fontSize: "12px",
-        padding: "8px 12px",
-      },
+  const nodes: Node[] = (graph?.nodes ?? []).map((n) => ({
+    id: n.id,
+    position: { x: n.x, y: n.y },
+    data: { label: `${n.label} [${n.zone}]` },
+    style: {
+      background: n.observed ? "var(--bg-surface)" : "rgba(245, 158, 11, 0.12)",
+      color: "var(--text-primary)",
+      border: n.kind === "deception_asset"
+        ? "1px solid var(--accent-primary)"
+        : n.observed
+          ? "1px solid var(--border-subtle)"
+          : "1px dashed #f59e0b",
+      borderRadius: "10px",
+      fontSize: "12px",
+      padding: "8px 12px",
+      width: 220,
     },
-    ...assets.slice(0, 5).map((a, idx) => ({
-      id: `asset-${a.id}`,
-      position: { x: 340, y: 40 + idx * 95 },
-      data: { label: `Decoy: ${a.name} (${a.lifecycle_status})` },
-      style: {
-        background: "var(--bg-surface)",
-        color: "var(--text-primary)",
-        border: "1px solid var(--border-subtle)",
-        borderRadius: "10px",
-        fontSize: "12px",
-        padding: "8px 12px",
-      },
-    })),
-    ...alerts.slice(0, 4).map((al, idx) => ({
-      id: `session-${al.id}`,
-      position: { x: 680, y: 40 + idx * 95 },
-      data: { label: `Observed Session: ${al.session_id} (Risk ${al.risk_score})` },
-      style: {
-        background: "rgba(244, 63, 94, 0.12)",
-        color: "var(--text-primary)",
-        border: "1px solid rgba(244, 63, 94, 0.5)",
-        borderRadius: "10px",
-        fontSize: "12px",
-        padding: "8px 12px",
-      },
-    })),
-  ];
+  }));
 
-  const edges: Edge[] = [
-    ...assets.slice(0, 5).map((a) => ({
-      id: `e-cp-${a.id}`,
-      source: "control-plane",
-      target: `asset-${a.id}`,
-      label: "Isolated Policy",
-      style: { stroke: "#4ce8ca" },
-    })),
-    ...alerts.slice(0, 4).map((al) => ({
-      id: `e-al-${al.id}`,
-      source: `session-${al.id}`,
-      target: `asset-${al.asset_id}`,
-      label: "Observed Telemetry",
-      animated: true,
-      style: { stroke: "#f43f5e" },
-    })),
-  ];
+  const edges: Edge[] = (graph?.edges ?? []).map((e) => ({
+    id: e.id,
+    source: e.source,
+    target: e.target,
+    label: e.label,
+    animated: e.observed && e.source.startsWith("session-"),
+    style: {
+      stroke: e.hypothetical ? "#f59e0b" : e.source.startsWith("session-") ? "#f43f5e" : "#4ce8ca",
+      strokeDasharray: e.hypothetical ? "5 5" : undefined,
+    },
+  }));
 
   return (
     <div className="space-y-4">
       <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">ATLAS — Attack Path &amp; Isolation Graph (Observed Telemetry Preview)</h2>
+          <h2 className="text-sm font-semibold">ATLAS — Attack Path &amp; Risk Graph Intelligence</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Solid teal edges represent verified isolation boundaries; animated red edges represent observed decoy interactions. Full hypothetical choke-point solver is planned for Phase 2.
+            Solid edges show verified telemetry &amp; twin dependencies; dashed amber edges show hypothetical exposure paths.
           </p>
         </div>
-        <Badge variant="planned">Full Choke-Point Solver: Planned</Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={simulateControls ? "success" : "neutral"}>
+            {simulateControls ? "After-Control Simulation Active" : "Baseline Posture"}
+          </Badge>
+          <Button size="sm" variant={simulateControls ? "secondary" : "primary"} onClick={() => setSimulateControls((v) => !v)}>
+            {simulateControls ? "Reset to Baseline" : "Simulate Controls (Before/After)"}
+          </Button>
+        </div>
       </Card>
 
-      <Card className="h-[520px] overflow-hidden">
-        <ReactFlow nodes={nodes} edges={edges} fitView>
-          <Background />
-          <Controls />
-        </ReactFlow>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
+        <Card className="h-[520px] overflow-hidden lg:col-span-3">
+          <ReactFlow nodes={nodes} edges={edges} fitView>
+            <Background />
+            <Controls />
+          </ReactFlow>
+        </Card>
+
+        <Card className="p-4 space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Defensive Choke Points
+          </h3>
+          {(graph?.choke_points ?? []).map((cp) => (
+            <div key={cp.node_id} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-mono font-semibold">{cp.node_id}</span>
+                {cp.risk_reduction_pct > 0 && <Badge variant="success">-{cp.risk_reduction_pct}% risk</Badge>}
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">{cp.reason}</p>
+            </div>
+          ))}
+        </Card>
+      </div>
     </div>
   );
 }

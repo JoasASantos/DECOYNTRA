@@ -145,4 +145,51 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
             },
         },
     ),
+    "tpl-synthetic-docs-repo": DeceptionTemplate(
+        template_id="tpl-synthetic-docs-repo",
+        name="Fictional Engineering Runbooks & Docs Repo",
+        category="synthetic_document",
+        version="1.0.0",
+        description="Synthetic internal documentation index containing zero real data and canary webhook URLs.",
+        default_endpoint_prefix="/decoy/docs",
+        tags=["documents", "runbook-lure", "recon"],
+        mitre_lures=["T1213", "T1552.001"],
+        routes={
+            "/": {
+                "status": 200,
+                "content_type": "application/json",
+                "body": {
+                    "repository": "aethelgard-synthetic-runbooks",
+                    "documents": ["DR-Recovery-Runbook-Synthetic.md", "ZeroTrust-Onboarding-Draft.md"],
+                },
+            },
+            "/DR-Recovery-Runbook-Synthetic.md": {
+                "status": 200,
+                "content_type": "text/plain",
+                "body": "# Synthetic DR Runbook\nAll tokens below are non-functional deception canaries.\nCANARY_VAULT_ADDR=https://canary.invalid\n",
+            },
+        },
+    ),
+    "tpl-synthetic-config-vault": DeceptionTemplate(
+        template_id="tpl-synthetic-config-vault",
+        name="Synthetic Config & Honeytoken Secret Store",
+        category="honeytoken",
+        version="1.0.0",
+        description="Exposes synthetic configuration files with strictly non-functional decoy tokens to detect automated secret scanners.",
+        default_endpoint_prefix="/decoy/config",
+        tags=["honeytoken", "config-lure", "secret-scanner"],
+        mitre_lures=["T1552.001", "T1595"],
+        routes={
+            "/.env": {
+                "status": 200,
+                "content_type": "text/plain",
+                "body": "DECOYNTRA_CANARY_TOKEN=DCTR_CANARY_ZERO_PRIVILEGE_991\nSYNTHETIC_BUCKET=aethelgard-void-bucket\n",
+            },
+            "/config.json": {
+                "status": 200,
+                "content_type": "application/json",
+                "body": {"env": "synthetic-staging", "canary_id": "DCTR-CFG-009", "status": "monitored"},
+            },
+        },
+    ),
 }

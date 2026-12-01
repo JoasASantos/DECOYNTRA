@@ -75,6 +75,15 @@ export function DeceptionFabricPage() {
     },
   });
 
+  const rollbackMutation = useMutation({
+    mutationFn: (assetId: string) => apiFetch<DeceptionAsset>(`/mirage/assets/${assetId}/rollback`, { method: "POST" }),
+    onSuccess: (updated) => {
+      setFeedback(`Rolled back '${updated.name}' to configuration v${updated.config_version}.`);
+      queryClient.invalidateQueries({ queryKey: ["mirage-assets"] });
+    },
+    onError: (e: Error) => setFeedback(e.message),
+  });
+
   const probeMutation = useMutation({
     mutationFn: (assetId: string) =>
       apiFetch<{ event_id: string; alert_id: string | null }>(`/mirage/assets/${assetId}/benign-probe`, {
@@ -243,6 +252,11 @@ export function DeceptionFabricPage() {
                           <Button size="sm" variant="secondary" onClick={() => probeMutation.mutate(a.id)}>
                             <RefreshCw className="h-3 w-3" /> Benign Test Probe
                           </Button>
+                          {a.config_version > 1 && (
+                            <Button size="sm" variant="secondary" onClick={() => rollbackMutation.mutate(a.id)}>
+                              Rollback v{a.config_version - 1}
+                            </Button>
+                          )}
                           <Button size="sm" variant="danger" onClick={() => retireMutation.mutate(a.id)}>
                             <Trash2 className="h-3 w-3" /> Retire
                           </Button>

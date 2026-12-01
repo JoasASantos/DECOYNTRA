@@ -1,4 +1,4 @@
-"""Standardized Integration SDK for DECOYNTRA MVP (Webhooks + JSON + Wazuh adapter)."""
+"""Standardized Integration SDK: Webhooks (SSRF-safe), Wazuh JSON, Elastic ECS, and Suricata EVE ingest."""
 
 from __future__ import annotations
 
@@ -75,3 +75,42 @@ class WazuhJsonConnector(BaseConnector):
     async def dispatch_alert(self, payload: dict[str, Any]) -> IntegrationResult:
         formatted = self.format_wazuh_event(payload)
         return IntegrationResult(ok=True, connector=self.name, detail=f"Formatted Wazuh NDJSON payload ({len(formatted)} keys)")
+
+
+class ElasticEcsConnector(BaseConnector):
+    """Elastic Common Schema (ECS) alert formatter."""
+
+    name = "elastic_ecs"
+
+    def format_ecs_document(self, alert: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "ecs": {"version": "8.11"},
+            "event": {
+                "kind": "alert",
+                "category": ["intrusion_detection"],
+                "severity": alert.get("risk_score", 50),
+                "module": "decoyntra.sentinel",
+            },
+            "rule": {"id": alert.get("rule_id"), "name": alert.get("title")},
+            "decoyntra": {
+                "tenant_id": alert.get("tenant_id"),
+                "asset_id": alert.get("asset_id"),
+                "session_id": alert.get("session_id"),
+            },
+        }
+
+    async def dispatch_alert(self, payload: dict[str, Any]) -> IntegrationResult:
+        doc = self.format_ecs_document(payload)
+        return IntegrationResult(ok=True, connector=self.name, detail=f"Formatted ECS document ({len(doc)} top keys)")
+
+
+def normalize_suricata_eve_alert(eve_record: dict[str, Any]) -> dict[str, Any]:
+    """Normalize an authorized Suricata EVE JSON alert into DECOYNTRA indicator/telemetry context."""
+    alert_obj = eve_record.get("alert", {})
+    return {
+        "source_ip": str(eve_record.get("src_ip", "0.0.0.0")),
+        "dest_ip": str(eve_record.get("dest_ip", "0.0.0.0")),
+        "signature": str(alert_obj.get("signature", "Suricata Network Event")),
+        "severity": "high" if int(alert_obj.get("severity", 3)) <= 2 else "medium",
+        "category": str(alert_obj.get("category", "network_recon")),
+    }

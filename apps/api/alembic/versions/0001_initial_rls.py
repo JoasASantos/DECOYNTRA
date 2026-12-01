@@ -19,6 +19,12 @@ TENANT_SCOPED_TABLES = [
     "defensive_recommendations",
     "ai_execution_logs",
     "audit_logs",
+    "twin_nodes",
+    "twin_edges",
+    "exposure_findings",
+    "threat_indicators",
+    "validation_runs",
+    "research_experiments",
 ]
 
 

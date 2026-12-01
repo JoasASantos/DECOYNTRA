@@ -1,4 +1,4 @@
-"""Command Center live aggregations, experimental FRICTION AFI, and module roadmap status."""
+"""Command Center live aggregations, calibrated experimental FRICTION AFI, and 10-module status."""
 
 from __future__ import annotations
 
@@ -6,9 +6,19 @@ from fastapi import APIRouter, Depends
 from friction import compute_experimental_afi
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from twin import TwinEngine
 
 from app.core.security import Principal, get_current_principal
-from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord, DefensiveRecommendation, SentinelAlert
+from app.db.models import (
+    DeceptionAsset,
+    DeceptionCampaign,
+    DeceptionEventRecord,
+    DefensiveRecommendation,
+    ExposureFindingRecord,
+    SentinelAlert,
+    TwinNodeRecord,
+    ValidationRunRecord,
+)
 from app.db.session import get_db, set_tenant_rls_context
 from atlas import MODULE_STATUS as ATLAS_STATUS
 from hunt import MODULE_STATUS as HUNT_STATUS
@@ -18,6 +28,7 @@ from twin import MODULE_STATUS as TWIN_STATUS
 from zero import MODULE_STATUS as ZERO_STATUS
 
 router = APIRouter(tags=["Command Center & Modules"])
+twin_engine = TwinEngine()
 
 
 @router.get("/metrics/command-center")
@@ -56,7 +67,43 @@ def get_command_center_metrics(principal: Principal = Depends(get_current_princi
         )
     ) or 0
 
-    afi = compute_experimental_afi(deployed_assets, total_events, total_alerts, approved_actions)
+    # ZERO exposure telemetry
+    open_exposures = db.scalar(
+        select(func.count(ExposureFindingRecord.id)).where(
+            ExposureFindingRecord.tenant_id == tid, ExposureFindingRecord.containment_status == "open"
+        )
+    ) or 0
+    mitigated_exposures = db.scalar(
+        select(func.count(ExposureFindingRecord.id)).where(
+            ExposureFindingRecord.tenant_id == tid, ExposureFindingRecord.containment_status != "open"
+        )
+    ) or 0
+
+    # TWIN zone coverage
+    twin_nodes = db.scalars(select(TwinNodeRecord).where(TwinNodeRecord.tenant_id == tid)).all()
+    twin_coverage_pct = None
+    if twin_nodes:
+        cov = twin_engine.evaluate_zone_coverage(
+            [{"zone": n.zone, "criticality": n.criticality, "is_synthetic": n.is_synthetic} for n in twin_nodes],
+            [{"lifecycle_status": "deployed"} for _ in range(deployed_assets)],
+        )
+        twin_coverage_pct = float(cov["deception_coverage_pct"])
+
+    # PROOF validation pass rate
+    proof_runs = db.scalars(select(ValidationRunRecord).where(ValidationRunRecord.tenant_id == tid)).all()
+    proof_pass_rate = (sum(1 for r in proof_runs if r.passed) / len(proof_runs)) if proof_runs else None
+
+    afi = compute_experimental_afi(
+        deployed_assets,
+        total_events,
+        total_alerts,
+        approved_actions,
+        open_exposures_count=open_exposures,
+        mitigated_exposures_count=mitigated_exposures,
+        twin_coverage_pct=twin_coverage_pct,
+        proof_runs_count=len(proof_runs),
+        proof_pass_rate=proof_pass_rate,
+    )
 
     return {
         "kpis": {
@@ -83,7 +130,7 @@ def get_command_center_metrics(principal: Principal = Depends(get_current_princi
 @router.get("/modules/roadmap")
 def get_modules_roadmap(principal: Principal = Depends(get_current_principal)):
     return [
-        {"module": "MIRAGE", "code": "01", "status": "active", "summary": "Adaptive Cyber Deception Engine (assets, templates, campaigns)."},
+        {"module": "MIRAGE", "code": "01", "status": "active", "summary": "Adaptive Cyber Deception Engine (assets, templates, campaigns, rollback)."},
         {"module": "SENTINEL", "code": "02", "status": "active", "summary": "Deterministic Adversarial Behavior Detection & risk scoring."},
         MORPH_STATUS,
         TWIN_STATUS,
@@ -92,5 +139,5 @@ def get_modules_roadmap(principal: Principal = Depends(get_current_principal)):
         ATLAS_STATUS,
         {"module": "CORTEX", "code": "08", "status": "active", "summary": "Recommendation-only defensive AI & policy-gated approval queue."},
         PROOF_STATUS,
-        {"module": "FRICTION", "code": "10", "status": "experimental", "summary": "Experimental Adversarial Friction Index (AFI) with explicit unknown handling."},
+        {"module": "FRICTION", "code": "10", "status": "experimental", "summary": "Experimental Adversarial Friction Index (AFI) calibrated across MIRAGE, ZERO, TWIN & PROOF."},
     ]

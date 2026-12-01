@@ -270,6 +270,37 @@ async def retire_asset(
     return _serialize_asset(asset)
 
 
+@router.post("/assets/{asset_id}/rollback")
+async def rollback_asset(
+    asset_id: str,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    set_tenant_rls_context(db, principal.tenant_id)
+    asset = db.scalars(
+        select(DeceptionAsset).where(DeceptionAsset.id == asset_id, DeceptionAsset.tenant_id == principal.tenant_id)
+    ).first()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Deception asset not found.")
+    if asset.config_version <= 1:
+        raise HTTPException(status_code=400, detail="Asset is already at initial version v1.")
+
+    asset.config_version -= 1
+    await _notify_deployment_controller("deploy", asset)
+    record_audit_event(
+        db,
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role.value,
+        action="mirage.asset.rolled_back",
+        resource_type="deception_asset",
+        resource_id=asset.id,
+        details={"config_version": asset.config_version},
+    )
+    db.commit()
+    return _serialize_asset(asset)
+
+
 @router.post("/assets/{asset_id}/benign-probe")
 async def trigger_benign_probe(
     asset_id: str,
