@@ -423,7 +423,7 @@ class DeceptionAdaptation(Base):
     tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_assets.id", ondelete="CASCADE"), nullable=False, index=True)
     kind: Mapped[str] = mapped_column(String(40), default="counter_agent", nullable=False)
-    source: Mapped[str] = mapped_column(String(24), default="manual", nullable=False)  # recommendation | manual | revert
+    source: Mapped[str] = mapped_column(String(24), default="manual", nullable=False)  # recommendation | manual | revert | auto
     recommendation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     title: Mapped[str] = mapped_column(String(240), default="", nullable=False)
     before_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
@@ -450,3 +450,31 @@ class BenchmarkRun(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AutopilotPolicy(Base):
+    """Per-tenant policy for applying deception adaptations without a human in the loop."""
+
+    __tablename__ = "autopilot_policies"
+
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16), default="off", nullable=False)  # off | dry_run | auto
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AutopilotDecision(Base):
+    """Why the autopilot did, would have, or did not change a lure. Every decision is explainable after the fact."""
+
+    __tablename__ = "autopilot_decisions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    alert_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    recommendation_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision: Mapped[str] = mapped_column(String(24), nullable=False)  # applied | would_apply | skipped | kept | auto_reverted
+    reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    adaptation_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)

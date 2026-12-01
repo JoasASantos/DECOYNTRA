@@ -110,7 +110,7 @@ function AuthenticatedShell({
   const qc = useQueryClient();
 
   const refreshOnTelemetry = useCallback(() => {
-    for (const key of ["command-center", "telemetry-events", "sentinel-alerts", "sentinel-sessions", "mirage-assets", "intel-attribution-summary"]) {
+    for (const key of ["command-center", "telemetry-events", "sentinel-alerts", "sentinel-sessions", "mirage-assets", "intel-attribution-summary", "autopilot", "adaptations"]) {
       qc.invalidateQueries({ queryKey: [key] });
     }
   }, [qc]);

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -15,7 +14,7 @@ from app.core.security import Principal, Role, get_current_principal, require_ro
 from app.db.models import DeceptionAdaptation, DeceptionAsset
 from app.db.session import get_db, set_tenant_rls_context
 from app.schemas.contracts import CounterAgentConfig
-from app.services.adaptation_measure import apply_counter_agent, measure, serialize
+from app.services.adaptation_measure import apply_counter_agent, measure, revert, serialize
 
 router = APIRouter(prefix="/adaptations", tags=["Adaptive deception"])
 
@@ -91,12 +90,6 @@ async def revert_adaptation(
     if not before:
         raise HTTPException(status_code=409, detail="There is no earlier configuration to restore.")
     asset = _asset(db, principal.tenant_id, a.asset_id)
-    revert = await apply_counter_agent(
-        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value, asset=asset,
-        config=CounterAgentConfig(**before).model_dump(), source="revert", title=f"Revert: {a.title}",
-        window_hours=a.window_hours,
-    )
-    a.reverted_at = datetime.now(timezone.utc)
-    a.reverted_by_adaptation = revert.id
+    restored = await revert(db, a, asset, actor_id=principal.user_id, actor_role=principal.role.value)
     db.commit()
-    return {"reverted": a.id, "revert_adaptation": serialize(revert, asset.name, measure(db, revert))}
+    return {"reverted": a.id, "revert_adaptation": serialize(restored, asset.name, measure(db, restored))}

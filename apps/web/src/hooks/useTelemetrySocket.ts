@@ -38,6 +38,8 @@ export function useTelemetrySocket(enabled: boolean, onEvent?: () => void) {
           if (parsed.type === "telemetry_event" && parsed.event) {
             setLiveEvents((prev) => [parsed.event as TelemetryEvent, ...prev].slice(0, 100));
             onEventRef.current?.();
+          } else if (parsed.type === "autopilot") {
+            onEventRef.current?.(); // the autopilot changed a lure or settled a measurement
           }
         } catch {
           // Ignore malformed frames; the socket stays up.

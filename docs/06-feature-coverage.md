@@ -9,7 +9,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 01 | Command Center | Partial | Live KPIs, severity chart, "who is attacking", heat ribbon, live feed, sensors | Custom dashboards, period/env filters, executive view |
 | 02 | Asset Intelligence & Discovery | Missing | TWIN node store (backend) | Inventory, CMDB/cloud/ASM import, dedup, asset page |
 | 03 | Deception Fabric | Built | Isolated runtime, versioned templates, lifecycle, rollback, health | Coverage map, multi-sensor placement |
-| 04 | Adaptive Deception Engine | Partial | Closed loop: explainable recommendations, apply with diff, per-adaptation before/after measurement with verdicts, one-click revert, lure effectiveness | Placement-level changes, auto-apply under policy |
+| 04 | Adaptive Deception Engine | Partial | Closed loop: explainable recommendations, apply with diff, per-adaptation before/after measurement with verdicts, one-click revert, lure effectiveness, autopilot under policy (dry run, guardrails, auto-revert when worse) | Placement-level changes |
 | 05 | Template Studio | Missing | 6 built-in templates in the SDK | Manifests, custom templates, validation, private marketplace |
 | 06 | Campaign Manager | Partial | Campaigns, effectiveness score, lure grouping | Wizard, scope/period, end-of-campaign report |
 | 07 | Web Deception | Built | Synthetic portal, sessions, redaction | Navigation-sequence replay |
@@ -50,7 +50,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 42 | Sensor & Agent Management | Partial | Sensor health, shared-secret auth | Per-sensor identity/certs, signed updates, revocation UI |
 | 43 | Multi-Tenant & MSSP | Partial | Tenant isolation (RLS, scoped tokens) | Tenant admin, limits, MSSP console |
 | 44 | Reporting & Compliance | Partial | Summary report, JSON/print, Wazuh/STIX exports | Report builder, schedules, CSV/PDF, framework mapping |
-| 45 | Governance, Audit & Approval | Partial | Hash-chained audit, approvals with comments | Auto-vs-approval matrix, multi-approver |
+| 45 | Governance, Audit & Approval | Partial | Hash-chained audit, approvals with comments, autopilot policy (what may change without approval, admin-only, audited) | Multi-approver |
 
 ## Suggested next increments (aligned with the five proprietary technologies)
 

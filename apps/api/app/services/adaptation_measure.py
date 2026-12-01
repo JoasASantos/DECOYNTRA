@@ -67,6 +67,23 @@ async def apply_counter_agent(
     return adaptation
 
 
+async def revert(
+    db: Session, a: DeceptionAdaptation, asset: DeceptionAsset, *, actor_id: str, actor_role: str, prefix: str = "Revert"
+) -> DeceptionAdaptation:
+    """Restore the configuration from before ``a``. The revert is itself a measured adaptation."""
+    from app.schemas.contracts import CounterAgentConfig
+
+    before = json.loads(a.before_json or "{}")
+    restored = await apply_counter_agent(
+        db, tenant_id=a.tenant_id, actor_id=actor_id, actor_role=actor_role, asset=asset,
+        config=CounterAgentConfig(**before).model_dump(), source="revert", title=f"{prefix}: {a.title}"[:240],
+        window_hours=a.window_hours,
+    )
+    a.reverted_at = datetime.now(timezone.utc)
+    a.reverted_by_adaptation = restored.id
+    return restored
+
+
 def _window_metrics(rows: list[DeceptionEventRecord], alerts: list[SentinelAlert], labels: dict[str, str]) -> dict[str, float]:
     sessions: dict[str, dict[str, Any]] = defaultdict(lambda: {"requests": 0, "burned_ms": 0, "followed": 0, "agent": False})
     maze = issued = reused = 0

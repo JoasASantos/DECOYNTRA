@@ -95,6 +95,14 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - `POST /adaptations` (apply), `GET /adaptations` (with live measurement and a verdict summary), `POST /adaptations/{id}/revert` (restores `before`; the revert is itself a measured adaptation).
 - Measurement: equal-length windows before and after the change on that lure, normalised per agent session (T1/T2 fingerprint or LLM-agent/scanner behaviour). Primary metric: agent time burned per session; also requests and maze links followed per agent session, canary reuse, detections per session (guard). Verdict `improved` / `no_change` / `worse` (±20 %, or a ≥20 % drop in detections) or `insufficient_data` (< 2 agent sessions in either window); `measuring` until the window closes. Always reported with an observational-comparison caveat.
 
+### Autopilot (`/api/v1/autopilot`)
+
+- Applies eligible recommendations (`engage-counter-agent`, `engage-on-behaviour`, `enable-maze`) without a human, from the event pipeline right after a detection. Modes: `off` (default), `dry_run` (records what it would do), `auto`.
+- Guardrails: allowed change types, excluded lures, minimum detection confidence (default 70%), never re-applies a change that was reverted on that lure, one automatic change per lure per cooldown (24 h), tenant daily budget (5). When the measurement window closes, a change measured as `worse` is reverted automatically (`auto_revert_on_worse`); otherwise it is marked kept.
+- Changes go through the same apply path as operators (runtime sync, audit log with actor `autopilot`), and show in `/adaptations` with `source: auto`.
+- Tables (RLS, migration 0009): `autopilot_policies` (one per tenant), `autopilot_decisions` (applied | would_apply | skipped | kept | auto_reverted, with reason, alert and adaptation).
+- `GET /autopilot` (policy, eligible changes, 24 h stats, recent decisions; also settles finished measurements), `PUT /autopilot/policy` (administrators only, audited `autopilot.policy.updated`). Decisions are pushed on the WebSocket as `{"type": "autopilot"}`.
+
 ### Autonomous Adversary Benchmark (`/api/v1/validation/benchmarks`)
 
 - Harness `modules/proof/benchmark.py` (`aab-0.1`): scripted adversaries with known ground truth (known agent with hand-off, unknown agent, wordlist scanner, credential stuffer, human with a browser) run against one lure through the production engines (counter-agent, sentinel rules, behaviour classifier) in an in-memory sensor with a simulated clock. Configurations: `static` (observe), `adaptive` (engage on T1), `adaptive_behavior` (engage on T1 or agentic behaviour). Deterministic per seed; writes no telemetry or alerts.

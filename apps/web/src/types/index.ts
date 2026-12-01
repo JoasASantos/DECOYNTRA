@@ -191,7 +191,7 @@ export interface AdaptationRecord {
   asset_id: string;
   asset_name: string | null;
   kind: string;
-  source: "recommendation" | "manual" | "revert";
+  source: "recommendation" | "manual" | "revert" | "auto";
   recommendation_id: string | null;
   title: string;
   before: Record<string, unknown>;
@@ -382,4 +382,40 @@ export interface ModuleStatusItem {
   code: string;
   status: "active" | "experimental" | "planned";
   summary: string;
+}
+
+export type AutopilotMode = "off" | "dry_run" | "auto";
+export type AutopilotDecisionKind = "applied" | "would_apply" | "skipped" | "kept" | "auto_reverted";
+
+export interface AutopilotPolicy {
+  mode: AutopilotMode;
+  allowed: string[];
+  min_confidence: number;
+  cooldown_hours: number;
+  daily_budget: number;
+  auto_revert_on_worse: boolean;
+  window_hours: number;
+  excluded_asset_ids: string[];
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface AutopilotDecision {
+  id: string;
+  asset_id: string;
+  asset_name: string | null;
+  alert_id: string | null;
+  recommendation_id: string;
+  recommendation: string;
+  decision: AutopilotDecisionKind;
+  reason: string;
+  adaptation_id: string | null;
+  created_at: string;
+}
+
+export interface AutopilotState {
+  policy: AutopilotPolicy;
+  eligible: Array<{ id: string; title: string }>;
+  stats: { last_24h: Partial<Record<AutopilotDecisionKind, number>>; applied_24h: number };
+  decisions: AutopilotDecision[];
 }

@@ -1,0 +1,70 @@
+"""Autopilot for adaptive deception: policy, decision log and on-demand guardrail check."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
+
+from app.core.security import Principal, Role, get_current_principal, require_roles
+from app.db.models import AutopilotDecision, DeceptionAsset
+from app.db.session import get_db, set_tenant_rls_context
+from app.services import autopilot
+
+router = APIRouter(prefix="/autopilot", tags=["Adaptive deception"])
+
+
+class PolicyUpdate(BaseModel):
+    mode: Literal["off", "dry_run", "auto"]
+    allowed: list[str] = Field(default_factory=lambda: list(autopilot.DEFAULTS["allowed"]), max_length=10)
+    min_confidence: float = Field(default=0.7, ge=0.5, le=1.0)
+    cooldown_hours: int = Field(default=24, ge=1, le=24 * 14)
+    daily_budget: int = Field(default=5, ge=1, le=50)
+    auto_revert_on_worse: bool = True
+    window_hours: int = Field(default=24, ge=1, le=24 * 14)
+    excluded_asset_ids: list[str] = Field(default_factory=list, max_length=500)
+
+
+def _names(db: Session, tenant_id: str) -> dict[str, str]:
+    return dict(db.execute(select(DeceptionAsset.id, DeceptionAsset.name).where(DeceptionAsset.tenant_id == tenant_id)).all())
+
+
+@router.get("")
+async def get_autopilot(
+    limit: int = Query(default=30, ge=1, le=200),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    set_tenant_rls_context(db, principal.tenant_id)
+    settled = await autopilot.enforce_guardrails(db, principal.tenant_id)
+    if settled:
+        db.commit()
+    names = _names(db, principal.tenant_id)
+    rows = db.scalars(select(AutopilotDecision).where(AutopilotDecision.tenant_id == principal.tenant_id)
+                      .order_by(desc(AutopilotDecision.created_at)).limit(limit)).all()
+    return {
+        "policy": autopilot.load_policy(db, principal.tenant_id),
+        "eligible": [{"id": k, "title": v} for k, v in autopilot.ELIGIBLE.items()],
+        "stats": autopilot.stats(db, principal.tenant_id),
+        "decisions": [autopilot.serialize_decision(d, names.get(d.asset_id)) for d in rows],
+    }
+
+
+@router.put("/policy")
+def update_policy(
+    payload: PolicyUpdate,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    """Only administrators decide what may change without a human."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    data = payload.model_dump()
+    mode = data.pop("mode")
+    known = set(_names(db, principal.tenant_id))
+    data["excluded_asset_ids"] = [a for a in data["excluded_asset_ids"] if a in known]
+    policy = autopilot.save_policy(db, principal.tenant_id, principal.user_id, principal.role.value, mode, data)
+    db.commit()
+    return policy

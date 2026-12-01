@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.observability import INGESTED_EVENTS_TOTAL, SENTINEL_ALERTS_TOTAL
 from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord, SentinelAlert
 from app.db.session import set_tenant_rls_context
+from app.services import autopilot
 from app.services.audit import record_audit_event
 from app.services.behavior_profiles import refresh_profile
 from app.services.canaries import register_issued, resolve_hits
@@ -24,6 +26,7 @@ from app.ws.manager import ws_manager
 from mirage import MirageService
 
 sentinel_engine = SentinelEngine()
+logger = logging.getLogger(__name__)
 mirage_service = MirageService()
 
 
@@ -279,10 +282,29 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             "user_agent": str(event.source_metadata.get("user_agent", ""))[:512] or None,
         })
 
+    autopilot_decisions = await _run_autopilot(db, event.tenant_id, alert_payload, behavior, asset)
+
     return {
         "status": "processed",
         "event_id": record.event_id,
         "alert_id": alert_payload["id"] if alert_payload else None,
         "agent_framework": alert_payload.get("agent_framework") if alert_payload else None,
         "connector_dispatch": connector_dispatch,
+        "autopilot": autopilot_decisions,
     }
+
+
+async def _run_autopilot(db: Session, tenant_id: str, alert: dict[str, Any] | None, behavior: dict[str, Any] | None,
+                         asset: DeceptionAsset) -> list[dict[str, Any]]:
+    """Let the autopilot react to the detection and settle finished measurements. Never breaks ingestion."""
+    try:
+        decisions = await autopilot.on_alert(db, tenant_id, alert, behavior, asset) if alert else []
+        decisions += await autopilot.enforce_guardrails(db, tenant_id)
+        db.commit()
+    except Exception:  # noqa: BLE001 - the event is already stored; autopilot failures are logged, not raised
+        logger.exception("autopilot failed for tenant %s", tenant_id)
+        db.rollback()
+        return []
+    if decisions:
+        await ws_manager.broadcast_to_tenant(tenant_id, {"type": "autopilot", "decisions": decisions})
+    return decisions

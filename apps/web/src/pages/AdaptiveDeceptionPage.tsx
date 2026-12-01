@@ -6,6 +6,7 @@ import { apiTime, formatDateTime, timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
 import type { NavRoute } from "../routes";
 import type { Adaptation, AdaptationRecord, AdaptationVerdict, CounterAgentSummary, DeceptionAsset, SentinelAlert } from "../types";
+import { AutopilotPanel } from "../components/AutopilotPanel";
 import { Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Modal, Skeleton, cn } from "../components/ui/primitives";
 
 const VERDICT: Record<AdaptationVerdict, { label: string; tone: "success" | "neutral" | "critical" | "warning" }> = {
@@ -13,6 +14,13 @@ const VERDICT: Record<AdaptationVerdict, { label: string; tone: "success" | "neu
   no_change: { label: "No change", tone: "neutral" },
   worse: { label: "Worse", tone: "critical" },
   insufficient_data: { label: "Not enough data", tone: "warning" },
+};
+
+const SOURCE: Record<AdaptationRecord["source"], string> = {
+  recommendation: "from a recommendation",
+  manual: "manual",
+  revert: "revert",
+  auto: "by autopilot",
 };
 
 function pct(d: number | null | undefined, before?: number) {
@@ -46,7 +54,7 @@ function MeasuredRow({ a, onRevert }: { a: AdaptationRecord; onRevert: (a: Adapt
             )}
             <span className="text-[13.5px] font-medium">{a.title}</span>
             <span className="text-[12px] text-[var(--text-muted)]">
-              {a.asset_name}, {a.source}, {timeAgo(a.applied_at)}
+              {a.asset_name}, {SOURCE[a.source] ?? a.source}, {timeAgo(a.applied_at)}
             </span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -235,6 +243,8 @@ export function AdaptiveDeceptionPage({ onNavigate }: { onNavigate: (r: NavRoute
           </li>
         </ol>
       </Card>
+
+      <AutopilotPanel assets={assets} />
 
       <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         {/* Recommendations */}
