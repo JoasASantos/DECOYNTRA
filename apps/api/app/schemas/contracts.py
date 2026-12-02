@@ -53,6 +53,9 @@ class CounterAgentConfig(BaseModel):
     maze: bool = True
     canaries: bool = True
     behavior_trigger: bool = False
+    workers: bool = True
+    divert: bool = True
+    divert_ttl_minutes: int = Field(default=360, ge=5, le=1440)
 
 
 class UpdateAlertRequest(BaseModel):

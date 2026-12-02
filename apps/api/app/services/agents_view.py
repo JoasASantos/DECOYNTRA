@@ -78,6 +78,10 @@ def agents(db: Session, tenant_id: str, days: int = 30, now: datetime | None = N
             func.sum(case((E.canary_reused, 1), else_=0)), func.sum(case((E.ai_kind == "llm", 1), else_=0)),
             func.sum(case((E.ai_kind == "mcp", 1), else_=0)), func.sum(case((E.ca_followed, 1), else_=0)))
             .where(*win)).one()
+        worker_answers, diverted = db.execute(select(
+            func.sum(case((E.ca_worker.is_not(None), 1), else_=0)), func.sum(case((E.ca_diverted, 1), else_=0))).where(*win)).one()
+        workers_used = sorted({w for w in db.scalars(select(E.ca_worker).where(*win, E.ca_worker.is_not(None)).distinct())})
+        via_edge = bool(db.scalar(select(func.count(E.id)).where(*win, E.source_metadata_json.like('%"via_edge": true%'))))
         if not n_req:
             continue
         ips = sorted({ip for ip in db.scalars(select(E.source_ip).where(*win).distinct()) if ip and ip not in ("0.0.0.0", "unknown")})
@@ -108,6 +112,9 @@ def agents(db: Session, tenant_id: str, days: int = 30, now: datetime | None = N
             advice = f"It reused stolen bait{' from ' + str(len(ips)) + ' addresses' if len(ips) > 1 else ''}: contain it now."
         elif not engaged:
             advice = "Not engaged yet: turn counter-agent on for the lures it touches (Adaptive deception)."
+        elif status == "active" and diverted:
+            advice = (f"Held in the honeypot: {int(diverted)} request(s) answered inside the rabbit hole"
+                      + (f", {int(worker_answers or 0)} exploit probe(s) 'succeeded' there" if worker_answers else "") + ".")
         elif status == "active":
             advice = f"Being slowed down ({burned_s} s burned so far). Contain when you have the intel you need."
         else:
@@ -117,7 +124,9 @@ def agents(db: Session, tenant_id: str, days: int = 30, now: datetime | None = N
             "attributed": key != UNATTRIBUTED, "sessions": len(sids), "requests": int(n_req), "addresses": ips,
             "first_seen": first.isoformat(), "last_seen": last.isoformat(), "status": status, "tried": tried, "tools_called": tools,
             "did": {"engaged_sessions": int(engaged or 0), "time_burned_s": burned_s, "maze_pages": int(maze or 0),
-                    "links_followed": int(followed or 0), "canaries_issued": int(canaries or 0), "canary_reuses": int(reused or 0)},
+                    "links_followed": int(followed or 0), "canaries_issued": int(canaries or 0), "canary_reuses": int(reused or 0),
+                    "worker_answers": int(worker_answers or 0), "diverted_requests": int(diverted or 0)},
+            "workers_used": workers_used, "via_edge": via_edge,
             "honeytoken_used": honeytoken, "advice": advice,
             "latest_session": db.scalar(select(E.session_id).where(*win).order_by(E.occurred_at.desc()).limit(1)),
         })
@@ -148,7 +157,9 @@ def defense(db: Session, tenant_id: str, days: int = 30) -> dict[str, Any]:
                    "attributed": sum(1 for r in rows if r["attributed"])},
         "deceive": {"engaged_sessions": sum(r["did"]["engaged_sessions"] for r in rows),
                     "time_burned_s": round(sum(r["did"]["time_burned_s"] for r in rows), 1),
-                    "fiction_pct": round(fiction / total_req * 100) if total_req else 0},
+                    "fiction_pct": round(fiction / total_req * 100) if total_req else 0,
+                    "worker_answers": sum(r["did"]["worker_answers"] for r in rows),
+                    "diverted_agents": sum(1 for r in rows if r["did"]["diverted_requests"])},
         "poison": {"canaries_issued": sum(r["did"]["canaries_issued"] for r in rows),
                    "reuses": sum(r["did"]["canary_reuses"] for r in rows), "honeytokens_used": int(honeytokens_used)},
         "contain": {"agents_contained": sum(1 for r in rows if r["status"] == "contained"), "addresses_blocked": len(blocked),

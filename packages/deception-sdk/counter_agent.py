@@ -43,6 +43,11 @@ class CounterAgentPolicy:
     canaries: bool = True
     # Engage without any fingerprint when a non-browser client paces like an agent (finds customised/unknown agents).
     behavior_trigger: bool = False
+    # Payload workers answer each exploit probe like a vulnerable system would (see agent_workers).
+    workers: bool = True
+    # Hold a recognised agent in the honeypot: every later request of that session, on any path, is served by this lure.
+    divert: bool = True
+    divert_ttl_minutes: int = 360
 
     @classmethod
     def from_config(cls, raw: dict[str, Any] | None) -> "CounterAgentPolicy":
@@ -58,13 +63,17 @@ class CounterAgentPolicy:
             maze=bool(raw.get("maze", True)),
             canaries=bool(raw.get("canaries", True)),
             behavior_trigger=bool(raw.get("behavior_trigger", False)),
+            workers=bool(raw.get("workers", True)),
+            divert=bool(raw.get("divert", True)),
+            divert_ttl_minutes=max(5, min(int(raw.get("divert_ttl_minutes", 360)), 1440)),
         )
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "mode": self.mode, "trigger_tier": self.trigger_tier, "tarpit": self.tarpit, "tarpit_base_ms": self.tarpit_base_ms,
             "tarpit_max_ms": self.tarpit_max_ms, "maze": self.maze, "canaries": self.canaries,
-            "behavior_trigger": self.behavior_trigger,
+            "behavior_trigger": self.behavior_trigger, "workers": self.workers, "divert": self.divert,
+            "divert_ttl_minutes": self.divert_ttl_minutes,
         }
 
 
@@ -76,11 +85,15 @@ class Engagement:
     canaries_issued: list[str] = field(default_factory=list)
     maze_page: bool = False
     followed_link: bool = False  # this request targeted a link the lure itself served to this session
+    worker: str | None = None  # payload worker that answered this request
+    worker_source: str | None = None  # "signature" (tool-specific) or "payload" (classifier)
+    diverted: bool = False  # the session is held in the honeypot
 
     def summary(self) -> dict[str, Any]:
         return {
             "engaged": self.engaged, "tactics": self.tactics, "delay_ms": self.delay_ms,
             "canaries_issued": self.canaries_issued, "maze_page": self.maze_page, "followed_link": self.followed_link,
+            "worker": self.worker, "worker_source": self.worker_source, "diverted": self.diverted,
         }
 
 

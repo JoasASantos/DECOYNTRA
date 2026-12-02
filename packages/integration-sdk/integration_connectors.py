@@ -866,16 +866,20 @@ class FalconConnector(BaseLiveConnector):
 
 
 class CloudflareConnector(BaseLiveConnector):
-    """Adds attacker addresses to a Cloudflare account-level IP list referenced by your WAF custom rule."""
+    """Cloudflare: blocks attacker addresses through an account IP list referenced by your WAF custom rule, and deploys
+    the DECOYNTRA edge Worker that diverts recognised agents to the honeypot.
+
+    Token permissions: Account Filter Lists: Edit (blocking) and/or Workers Scripts: Edit (edge diversion).
+    """
 
     type_name = "cloudflare"
-    capabilities = frozenset({"push_indicators"})
+    capabilities = frozenset({"push_indicators", "edge_worker"})
     API = "https://api.cloudflare.com/client/v4"
 
-    def __init__(self, account_id: str, list_id: str, api_token: str, **kw: Any) -> None:
+    def __init__(self, account_id: str, api_token: str, list_id: str = "", **kw: Any) -> None:
         super().__init__(**kw)
         for label, value in (("account_id", account_id), ("list_id", list_id)):
-            if not re.fullmatch(r"[0-9a-f]{32}", value):
+            if (value or label == "account_id") and not re.fullmatch(r"[0-9a-f]{32}", value or ""):
                 raise ConnectorError(f"Cloudflare {label} must be a 32-character hex id.")
         self.account_id = account_id
         self.list_id = list_id
@@ -885,6 +889,12 @@ class CloudflareConnector(BaseLiveConnector):
         return {"Authorization": f"Bearer {self.api_token}"}
 
     async def check(self) -> ConnectorResult:
+        if not self.list_id:
+            url = f"{self.API}/accounts/{self.account_id}/workers/scripts"
+            await self._guard(url)
+            async with self._client() as c:
+                resp = await c.get(url, headers=self._headers())
+            return self._result(resp, detail="Workers reachable (no IP list set: blocking is off)" if resp.status_code < 300 else None)
         url = f"{self.API}/accounts/{self.account_id}/rules/lists/{self.list_id}"
         await self._guard(url)
         async with self._client() as c:
@@ -900,6 +910,8 @@ class CloudflareConnector(BaseLiveConnector):
         ips = [(v, d) for t, v, d in _indicator_values(stix_objects) if t in {"ipv4", "ipv6"}]
         if not ips:
             return ConnectorResult(True, self.type_name, "no IP indicators to add")
+        if not self.list_id:
+            return ConnectorResult(False, self.type_name, "no IP list configured on this connector")
         url = f"{self.API}/accounts/{self.account_id}/rules/lists/{self.list_id}/items"
         await self._guard(url)
         items = [{"ip": ip, "comment": f"DECOYNTRA: {d}"[:500]} for ip, d in ips[:1000]]
@@ -910,6 +922,30 @@ class CloudflareConnector(BaseLiveConnector):
             op = (resp.json().get("result") or {}).get("operation_id")
             detail = f"queued {len(items)} address(es) (bulk operation {op})"
         return self._result(resp, sent=len(items), detail=detail)
+
+    async def deploy_worker(self, script_name: str, script: str, edge_secret: str, honeypot_origin: str,
+                            compatibility_date: str) -> ConnectorResult:
+        """Upload (or replace) the edge Worker with its bindings. Routing it to a zone stays in your Cloudflare config."""
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", script_name):
+            raise ConnectorError("Worker name must be lowercase letters, digits and dashes.")
+        url = f"{self.API}/accounts/{self.account_id}/workers/scripts/{script_name}"
+        await self._guard(url)
+        metadata = {"main_module": "worker.js", "compatibility_date": compatibility_date, "bindings": [
+            {"type": "secret_text", "name": "EDGE_SECRET", "text": edge_secret},
+            {"type": "plain_text", "name": "HONEYPOT_ORIGIN", "text": honeypot_origin},
+        ]}
+        files = {"metadata": (None, json.dumps(metadata), "application/json"),
+                 "worker.js": ("worker.js", script.encode(), "application/javascript+module")}
+        async with self._client() as c:
+            resp = await c.put(url, files=files, headers=self._headers())
+        return self._result(resp, sent=1, detail=f"Worker '{script_name}' uploaded" if resp.status_code < 300 else None)
+
+    async def delete_worker(self, script_name: str) -> ConnectorResult:
+        url = f"{self.API}/accounts/{self.account_id}/workers/scripts/{script_name}"
+        await self._guard(url)
+        async with self._client() as c:
+            resp = await c.delete(url, headers=self._headers())
+        return self._result(resp, detail=f"Worker '{script_name}' removed" if resp.status_code < 300 else None)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1208,7 +1244,7 @@ CONNECTOR_SPECS.update({
     "crowdstrike_falcon": {"cls": FalconConnector, "name": "CrowdStrike Falcon", "config": ["base_url", "client_id", "action"],
                            "required": ["client_id"], "secrets": ["client_secret"], "required_secrets": ["client_secret"]},
     "cloudflare": {"cls": CloudflareConnector, "name": "Cloudflare", "config": ["account_id", "list_id"],
-                   "required": ["account_id", "list_id"], "secrets": ["api_token"], "required_secrets": ["api_token"]},
+                   "required": ["account_id"], "secrets": ["api_token"], "required_secrets": ["api_token"]},
     "aws": {"cls": AwsConnector, "name": "AWS (honeytoken keys)", "config": ["access_key_id", "regions", "user_path"],
             "required": ["access_key_id"], "secrets": ["secret_access_key"], "required_secrets": ["secret_access_key"]},
     "github": {"cls": GitHubConnector, "name": "GitHub", "config": ["base_url", "owner"], "required": [],

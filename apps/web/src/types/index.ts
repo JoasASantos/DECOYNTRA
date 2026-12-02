@@ -224,6 +224,9 @@ export interface CounterAgentConfig {
   maze: boolean;
   canaries: boolean;
   behavior_trigger?: boolean;
+  workers?: boolean;
+  divert?: boolean;
+  divert_ttl_minutes?: number;
 }
 
 export interface CounterAgentSummary {

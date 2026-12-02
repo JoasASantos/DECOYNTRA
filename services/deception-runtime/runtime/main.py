@@ -15,10 +15,12 @@ import json
 import os
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import unquote_plus
 from uuid import uuid4
 
 import httpx
-from agent_signatures import RequestContext, attribute, default_catalog
+from agent_signatures import RequestContext, SignatureHit, attribute, default_catalog
+from agent_workers import DiversionTable, WorkerContext, choose as choose_worker, respond as worker_respond
 from counter_agent import (
     CounterAgentPolicy,
     Engagement,
@@ -32,6 +34,7 @@ from counter_agent import (
     tarpit_delay_ms,
 )
 from deception_sdk import BUILTIN_TEMPLATES, route_digest
+from edge_worker import EDGE_HEADER, verify as verify_edge
 from ai_lures import AiContext
 from ai_lures import respond as ai_respond
 from honeytokens import credential_fingerprints
@@ -53,6 +56,7 @@ CANARY_SECRET = os.getenv("CANARY_SECRET") or hashlib.sha256(f"canary:{SENSOR_SH
 # Tests set this to 0 so tarpit delays are computed and reported but not actually slept.
 TARPIT_SLEEP_SCALE = float(os.getenv("TARPIT_SLEEP_SCALE", "1.0"))
 ENGAGEMENTS = Counter("decoyntra_runtime_counter_agent_total", "Counter-agent tactics applied", ["tactic"])
+WORKER_HITS = Counter("decoyntra_runtime_worker_total", "Exploit probes answered by a payload worker", ["worker"])
 
 RUNTIME_HITS = Counter("decoyntra_runtime_hits_total", "Total synthetic decoy interactions", ["template_id"])
 
@@ -66,6 +70,8 @@ class DeployedAssetRoute(BaseModel):
     config_version: int = 1
     routes: dict[str, dict[str, Any]] = {}
     counter_agent: dict[str, Any] = {}
+    # Key the Cloudflare edge Worker signs diverted requests with. Never returned by any endpoint.
+    edge_key: str = ""
 
 
 class RuntimeRegistry:
@@ -73,6 +79,7 @@ class RuntimeRegistry:
         self.assets_by_prefix: dict[str, DeployedAssetRoute] = {}
         self.custom_emitter: Callable[[DeceptionEvent], Awaitable[None]] | None = None
         self.sessions = SessionMemory()
+        self.diversions = DiversionTable()
 
     def register(self, route: DeployedAssetRoute) -> None:
         prefix = "/" + route.endpoint_path.strip("/")
@@ -84,6 +91,10 @@ class RuntimeRegistry:
         to_remove = [k for k, v in self.assets_by_prefix.items() if v.asset_id == asset_id]
         for key in to_remove:
             del self.assets_by_prefix[key]
+        self.diversions.release_asset(asset_id)
+
+    def by_asset(self, asset_id: str) -> DeployedAssetRoute | None:
+        return next((r for r in self.assets_by_prefix.values() if r.asset_id == asset_id), None)
 
     def match(self, request_path: str) -> tuple[DeployedAssetRoute | None, str]:
         normalized = "/" + request_path.strip("/")
@@ -152,6 +163,19 @@ def retire_route(asset_id: str, x_controller_token: str | None = Header(default=
     return {"retired": True, "asset_id": asset_id}
 
 
+@app.get("/_internal/diversions")
+def list_diversions(x_controller_token: str | None = Header(default=None)):
+    """Sessions currently held in the honeypot by this sensor."""
+    _verify_controller(x_controller_token)
+    return registry.diversions.snapshot()
+
+
+@app.delete("/_internal/diversions/{session_id}")
+def release_diversion(session_id: str, x_controller_token: str | None = Header(default=None)):
+    _verify_controller(x_controller_token)
+    return {"released": registry.diversions.release(session_id), "session_id": session_id}
+
+
 def ingest_request(event: DeceptionEvent) -> tuple[bytes, dict[str, str]]:
     """Body and headers for the control plane: signed with the sensor's own secret, or the legacy shared token."""
     body = json.dumps(event.model_dump(mode="json"), separators=(",", ":")).encode()
@@ -177,7 +201,7 @@ async def _emit_event(event: DeceptionEvent) -> None:
         pass
 
 
-def _match_agent_signatures(request: Request, raw_body: bytes) -> list[str]:
+def _match_agent_signatures(request: Request, raw_body: bytes, source_ip: str) -> list[SignatureHit]:
     """Match offensive-AI-agent fingerprints on the RAW request, before any redaction.
 
     Some fingerprints are the frameworks' own canary credentials or tokens, which redaction would erase.
@@ -190,9 +214,9 @@ def _match_agent_signatures(request: Request, raw_body: bytes) -> list[str]:
             uri=request.url.path + (f"?{query}" if query else ""),
             headers=dict(request.headers),
             body=raw_body[:16_384].decode("utf-8", errors="replace"),
-            source_ip=request.client.host if request.client else "",
+            source_ip=source_ip,
         )
-        return [hit.signature_id for hit in default_catalog().match(ctx, max_hits=50)]
+        return default_catalog().match(ctx, max_hits=50)
     except Exception:
         # Detection must never break the decoy's synthetic response.
         return []
@@ -226,13 +250,27 @@ def _classify_by_path(subpath: str, method: str) -> tuple[EventCategory, Severit
 
 @app.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def serve_synthetic_decoy(full_path: str, request: Request):
+    session_id = request.headers.get("x-decoy-session") or f"sess-{request.client.host if request.client else 'unknown'}"
     matched, subpath = registry.match("/" + full_path)
+    diversion = registry.diversions.get(session_id)
+    if matched is None and diversion is not None:
+        # Held in the honeypot: paths outside every lure are served by the lure that caught this session.
+        matched = registry.by_asset(diversion["asset_id"])
+        subpath = "/" + full_path.strip("/")
     if matched is None:
         return JSONResponse(status_code=404, content={"error": "resource_not_found"})
 
     RUNTIME_HITS.labels(template_id=matched.template_id).inc()
+    # Diverted by the edge Worker: trust the client address it reports only when the request is signed and fresh.
+    client_ip = request.client.host if request.client else "0.0.0.0"
+    raw_path = (request.scope.get("raw_path") or request.url.path.encode()).decode("latin-1")
+    edge_ip = verify_edge(matched.edge_key, request.headers.get(EDGE_HEADER), session_id, request.method,
+                          raw_path + (f"?{request.url.query}" if request.url.query else "")) if matched.edge_key else None
+    if edge_ip:
+        client_ip = edge_ip
     method = request.method.upper()
     raw_body_bytes = await request.body()
+    query_raw = request.url.query
     body_text = raw_body_bytes.decode("utf-8", errors="replace")[:1024]
 
     # Never store passwords/secrets submitted to synthetic forms
@@ -240,9 +278,9 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
         marker for marker in ("password", "passwd", "secret", "token", "api_key") if marker in body_text.lower()
     ]
     headers_redacted = redact_mapping(dict(request.headers))
-    session_id = request.headers.get("x-decoy-session") or f"sess-{request.client.host if request.client else 'unknown'}"
     category, severity = _classify_interaction(subpath, method, matched.routes.get(subpath))
-    signature_hits = _match_agent_signatures(request, raw_body_bytes)
+    raw_hits = _match_agent_signatures(request, raw_body_bytes, client_ip)
+    signature_hits = [h.signature_id for h in raw_hits]
     best_tier = None
     if signature_hits:
         verdict = attribute(default_catalog().hits_for_ids(signature_hits))
@@ -253,7 +291,6 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
             severity = Severity.HIGH
 
     # Canaries coming back in: matched on the raw request (they would be redacted otherwise).
-    query_raw = request.url.query
     canary_hits = find_canaries(
         "/" + full_path + ("?" + query_raw if query_raw else ""),
         " ".join(f"{k}:{v}" for k, v in request.headers.items()),
@@ -273,9 +310,32 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     policy = CounterAgentPolicy.from_config(matched.counter_agent)
     state = registry.sessions.touch(f"{matched.asset_id}:{session_id}")
     observe_pacing(state, time.monotonic(), {k.lower() for k in request.headers.keys()})
-    engagement = Engagement(engaged=should_engage(policy, best_tier, state["engaged"], state))
+    engagement = Engagement(engaged=should_engage(policy, best_tier, state["engaged"], state)
+                            or (diversion is not None and policy.mode == "engage"))
     if engagement.engaged:
         state["engaged"] = True
+    raw_text = unquote_plus("/" + full_path + ("?" + query_raw if query_raw else "")) + "\n" + \
+        unquote_plus(raw_body_bytes[:16_384].decode("utf-8", errors="replace"))
+    worker_choice = None
+    if engagement.engaged and policy.workers:
+        catalog = default_catalog()
+        sigs = [catalog.by_id[h.signature_id] for h in raw_hits if h.signature_id in catalog.by_id]
+        worker_choice = choose_worker(sigs, {h.signature_id: h.evidence for h in raw_hits}, raw_text)
+    if worker_choice is not None:
+        engagement.worker, engagement.worker_source = worker_choice.worker, worker_choice.source
+        category = EventCategory.EXPLOIT_ATTEMPT
+        if severity in {Severity.LOW, Severity.MEDIUM}:
+            severity = Severity.HIGH
+    # Divert a recognised agent: T1 attribution, or a T1/T2 fingerprint that a worker is already answering.
+    if (diversion is None and engagement.engaged and policy.divert
+            and (best_tier == "T1" or (worker_choice is not None and best_tier in {"T1", "T2"}))):
+        framework = worker_choice.framework if worker_choice else None
+        reason = f"{best_tier} fingerprint" + (f", {worker_choice.worker} probe" if worker_choice else "")
+        diversion = registry.diversions.divert(session_id, matched.asset_id, policy.divert_ttl_minutes, reason, framework)
+        ENGAGEMENTS.labels(tactic="divert").inc()
+    if diversion is not None:
+        diversion["requests"] += 1
+        engagement.diverted = True
     # Did the client go where a previous synthetic response told it to? (Strong sign of an adaptive agent.)
     request_path = "/" + full_path.strip("/")
     engagement.followed_link = request_path in state["links"] or request_path.split("?")[0] in state["links"]
@@ -287,7 +347,8 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
         campaign_id=matched.campaign_id,
         session_id=session_id,
         source_metadata={
-            "source_ip": request.client.host if request.client else "0.0.0.0",
+            "source_ip": client_ip,
+            "via_edge": bool(edge_ip),
             "user_agent": request.headers.get("user-agent", "unknown"),
             "headers": headers_redacted,
         },
@@ -316,6 +377,7 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     )
     dynamic = ai_respond(matched.template_id, method, subpath, raw_body_bytes[:65_536].decode("utf-8", errors="replace"), ai_ctx)
     if dynamic is not None:
+        engagement.worker = engagement.worker_source = None  # AI lures answer prompts and tool calls themselves
         status_code, body, capture = dynamic
         event.redacted_payload.update(capture)
         mcp = capture.get("mcp") or {}
@@ -344,6 +406,29 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
         if status_code == 202 and body == "":
             return Response(status_code=202)
         return JSONResponse(status_code=status_code, content=body)
+
+    if worker_choice is not None:
+        ids = (matched.tenant_id, matched.asset_id, session_id)
+        wr = worker_respond(worker_choice, WorkerContext(CANARY_SECRET, *ids, matched.endpoint_path, raw_text,
+                                                         worker_choice.marker, policy.canaries))
+        WORKER_HITS.labels(worker=worker_choice.worker).inc()
+        engagement.tactics.append("worker")
+        engagement.canaries_issued += wr.canaries
+        if wr.canaries:
+            engagement.tactics.append("canary")
+        seed = hashlib.sha256(f"{session_id}:{state['requests']}".encode()).digest()
+        engagement.delay_ms = tarpit_delay_ms(policy, state["requests"], seed) + wr.delay_ms
+        if engagement.delay_ms:
+            engagement.tactics.append("tarpit")
+        for t in engagement.tactics:
+            ENGAGEMENTS.labels(tactic=t).inc()
+        event.redacted_payload["counter_agent"] = engagement.summary()
+        await _emit_event(event)
+        if engagement.delay_ms and TARPIT_SLEEP_SCALE > 0:
+            await asyncio.sleep(engagement.delay_ms / 1000 * TARPIT_SLEEP_SCALE)
+        if wr.content_type == "application/json":
+            return JSONResponse(status_code=wr.status, content=wr.body, headers=wr.headers)
+        return Response(status_code=wr.status, content=str(wr.body), media_type=wr.content_type, headers=wr.headers)
 
     route_spec = matched.routes.get(subpath) or matched.routes.get("/") or {
         "status": 404,

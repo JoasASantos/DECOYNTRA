@@ -28,6 +28,7 @@ class AssetDeploymentCommand(BaseModel):
     config_version: int = 1
     routes: dict[str, dict[str, Any]] = {}
     counter_agent: dict[str, Any] = {}
+    edge_key: str = ""
 
 
 app = FastAPI(title="DECOYNTRA Deployment Controller", version="0.1.0")

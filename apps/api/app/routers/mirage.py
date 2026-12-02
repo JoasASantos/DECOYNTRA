@@ -21,7 +21,7 @@ from app.db.session import get_db, set_tenant_rls_context
 from app.schemas.contracts import CounterAgentConfig, CreateAssetRequest
 from app.services.audit import record_audit_event
 from app.services.event_processor import process_sanitized_event
-from app.services import template_registry
+from app.services import edge, template_registry
 from mirage import MirageService
 
 logger = logging.getLogger("decoyntra.mirage")
@@ -70,6 +70,7 @@ async def _notify_deployment_controller(action: str, asset: DeceptionAsset) -> s
         "config_version": asset.config_version,
         "routes": template_registry.routes_for_asset(asset),
         "counter_agent": json.loads(asset.config_json or "{}").get("counter_agent", DEFAULT_COUNTER_AGENT),
+        "edge_key": edge.key_for_asset(asset) if action == "deploy" else "",
     }
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:

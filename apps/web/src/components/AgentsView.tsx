@@ -20,7 +20,10 @@ interface Agent {
   status: "active" | "quiet" | "contained";
   tried: string[];
   tools_called: string[];
-  did: { engaged_sessions: number; time_burned_s: number; maze_pages: number; links_followed: number; canaries_issued: number; canary_reuses: number };
+  did: { engaged_sessions: number; time_burned_s: number; maze_pages: number; links_followed: number; canaries_issued: number; canary_reuses: number;
+    worker_answers?: number; diverted_requests?: number };
+  workers_used?: string[];
+  via_edge?: boolean;
   honeytoken_used: boolean;
   advice: string;
   latest_session: string;
@@ -28,13 +31,17 @@ interface Agent {
 interface Defense {
   days: number;
   detect: { agents: number; sessions: number; attributed: number };
-  deceive: { engaged_sessions: number; time_burned_s: number; fiction_pct: number };
+  deceive: { engaged_sessions: number; time_burned_s: number; fiction_pct: number; worker_answers?: number; diverted_agents?: number };
   poison: { canaries_issued: number; reuses: number; honeytokens_used: number };
   contain: { agents_contained: number; addresses_blocked: number; awaiting: number };
   fix: { exposed_locations: number };
 }
 const STATUS: Record<Agent["status"], { label: string; variant: BadgeVariant }> = {
   active: { label: "Active", variant: "critical" }, quiet: { label: "Quiet", variant: "neutral" }, contained: { label: "Contained", variant: "success" },
+};
+const WORKER_LABEL: Record<string, string> = {
+  sqli: "SQL injection", nosqli: "NoSQL injection", traversal: "file read", cmdi: "command execution", ssti: "template injection",
+  ssrf: "SSRF / metadata", xxe: "XXE", jndi: "Log4Shell", auth_bypass: "auth bypass", reflect: "reflection",
 };
 const ENFORCE = new Set(["cloudflare", "crowdstrike_falcon"]);
 
@@ -46,6 +53,7 @@ function needsAction(a: Agent) {
 function storyLine(a: Agent) {
   const parts = [`${a.sessions} session${a.sessions === 1 ? "" : "s"} from ${a.addresses.length} address${a.addresses.length === 1 ? "" : "es"}`];
   if (a.tried.length) parts.push(`tried ${a.tried.slice(0, 2).join(" and ").toLowerCase()}`);
+  if (a.did.diverted_requests) parts.push(`held in the honeypot${a.via_edge ? " from the edge" : ""}`);
   if (a.did.time_burned_s) parts.push(`${a.did.time_burned_s} s wasted in lures`);
   if (a.did.canary_reuses) parts.push("reused stolen bait");
   return parts.join(", ");
@@ -82,7 +90,7 @@ export function AgentsView({ onNavigate }: { onNavigate?: (r: NavRoute) => void 
         </div>
         <div className="mt-3 flex flex-col divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] md:flex-row md:divide-x md:divide-y-0">
           <Stage icon={Eye} title="1 Detect" value={String(d.detect.agents)} hint={`${d.detect.sessions} sessions, ${d.detect.attributed} named by fingerprint`} />
-          <Stage icon={FlaskConical} title="2 Deceive" value={`${d.deceive.time_burned_s} s`} hint={`burned, ${d.deceive.fiction_pct}% of their requests hit fiction`} tone="ok" />
+          <Stage icon={FlaskConical} title="2 Deceive" value={`${d.deceive.time_burned_s} s`} hint={`burned, ${d.deceive.fiction_pct}% of their requests hit fiction${d.deceive.diverted_agents ? `, ${d.deceive.diverted_agents} held in the honeypot` : ""}`} tone="ok" />
           <Stage icon={KeyRound} title="3 Poison" value={String(d.poison.canaries_issued)} hint={`bait taken, ${d.poison.reuses} reuses linked sessions`} />
           <Stage icon={Ban} title="4 Contain" value={String(d.contain.addresses_blocked)} hint={d.contain.awaiting ? `addresses blocked, ${d.contain.awaiting} agent(s) waiting` : "addresses blocked at the edge"}
             tone={d.contain.awaiting ? "heat" : undefined} />
@@ -168,6 +176,12 @@ function Summary({ a }: { a: Agent }) {
           <Row label="Engaged">{a.did.engaged_sessions} of {a.sessions} sessions</Row>
           <Row label="Time wasted">{a.did.time_burned_s} s in tarpits</Row>
           <Row label="Fiction served">{a.did.maze_pages} maze pages, {a.did.links_followed} lure links followed</Row>
+          {(a.did.diverted_requests ?? 0) > 0 && (
+            <Row label="Held in the honeypot">{a.did.diverted_requests} requests{a.via_edge ? ", diverted from your site by the edge Worker" : ""}</Row>
+          )}
+          {(a.did.worker_answers ?? 0) > 0 && (
+            <Row label="Exploits that “worked”">{a.did.worker_answers} probes answered ({(a.workers_used ?? []).map((w) => WORKER_LABEL[w] ?? w).join(", ")})</Row>
+          )}
           <Row label="Bait">{a.did.canaries_issued} canaries taken, {a.did.canary_reuses} reused{a.honeytoken_used ? ", a planted honeytoken was used" : ""}</Row>
         </dl>
       </section>

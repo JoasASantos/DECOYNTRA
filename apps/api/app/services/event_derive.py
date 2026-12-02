@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import DeceptionEventRecord
 
-DERIVED_VERSION = 1
+DERIVED_VERSION = 2
 
 
 def derive(payload: dict[str, Any], hits: list[Any]) -> dict[str, Any]:
@@ -21,7 +21,8 @@ def derive(payload: dict[str, Any], hits: list[Any]) -> dict[str, Any]:
         "derived_version": DERIVED_VERSION,
         "ca_engaged": bool(ca.get("engaged")), "ca_delay_ms": int(ca.get("delay_ms") or 0),
         "ca_maze": bool(ca.get("maze_page")), "ca_followed": bool(ca.get("followed_link")),
-        "ca_canaries": len(ca.get("canaries_issued") or []), "canary_reused": bool(payload.get("canary_reused")),
+        "ca_canaries": len(ca.get("canaries_issued") or []),
+        "ca_worker": str(ca.get("worker"))[:16] if ca.get("worker") else None, "ca_diverted": bool(ca.get("diverted")), "canary_reused": bool(payload.get("canary_reused")),
         "best_tier": min(tiers) if tiers else None, "req_path": str(payload.get("path") or "/")[:255], "ai_kind": None, "ai_method": None, "ai_label": None, "ai_client": None,
     }
     if mcp:

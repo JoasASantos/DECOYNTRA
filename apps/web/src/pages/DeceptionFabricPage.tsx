@@ -2,6 +2,7 @@ import { CoverageView } from "./CoverageView";
 import { HoneytokensView } from "./HoneytokensView";
 import { SensorSync } from "../components/SensorSync";
 import { TemplateStudio } from "../components/deception/TemplateStudio";
+import { EdgeView } from "../components/deception/EdgeView";
 import { ASSET_TYPES, assetTypeOf } from "../components/deception/templateMeta";
 import type { NavRoute } from "../routes";
 import { useMemo, useState } from "react";
@@ -43,7 +44,7 @@ function lifecycleDot(a: DeceptionAsset) {
 
 const DEFAULT_CA: CounterAgentConfig = {
   mode: "engage", trigger_tier: "T1", tarpit: true, tarpit_base_ms: 600, tarpit_max_ms: 6000, maze: true, canaries: true,
-  behavior_trigger: false,
+  behavior_trigger: false, workers: true, divert: true, divert_ttl_minutes: 360,
 };
 
 function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose: () => void }) {
@@ -58,9 +59,9 @@ function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose:
     },
   });
   const engage = cfg.mode === "engage";
-  const toggle = (k: "tarpit" | "maze" | "canaries", label: string, hint: string) => (
+  const toggle = (k: "tarpit" | "maze" | "canaries" | "workers" | "divert", label: string, hint: string) => (
     <label className={cn("flex items-start gap-2.5 rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-3", !engage && "opacity-50")}>
-      <input type="checkbox" className="mt-0.5" checked={cfg[k]} disabled={!engage} onChange={(e) => setCfg({ ...cfg, [k]: e.target.checked })} />
+      <input type="checkbox" className="mt-0.5" checked={cfg[k] !== false} disabled={!engage} onChange={(e) => setCfg({ ...cfg, [k]: e.target.checked })} />
       <span>
         <span className="block text-[13px] font-medium">{label}</span>
         <span className="block text-[12px] text-[var(--text-muted)]">{hint}</span>
@@ -127,6 +128,17 @@ function CounterAgentModal({ asset, onClose }: { asset: DeceptionAsset; onClose:
           {toggle("maze", "Maze", "Unknown paths lead to endless synthetic APIs.")}
           {toggle("canaries", "Canaries", "Plant session-unique keys that expose reuse.")}
         </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {toggle("workers", "Let exploits succeed", "Answer SQLi, traversal, SSTI, SSRF and other probes like a vulnerable system, with canaries in the loot.")}
+          {toggle("divert", "Hold in the honeypot", "Once a known agent is caught, every request it makes to this sensor, on any path, stays inside this lure.")}
+        </div>
+        {engage && cfg.divert !== false && (
+          <label className="flex items-center justify-between gap-3 text-[13px]">
+            <span>Keep it held for (minutes)</span>
+            <Input type="number" min={5} max={1440} step={30} className="h-8 w-28" value={cfg.divert_ttl_minutes ?? 360}
+              onChange={(e) => setCfg({ ...cfg, divert_ttl_minutes: Math.min(1440, Math.max(5, Number(e.target.value))) })} />
+          </label>
+        )}
         {engage && cfg.tarpit && (
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1">
@@ -661,7 +673,7 @@ function LuresView() {
 }
 
 export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
-  const [tab, setTab] = useState<"lures" | "templates" | "honeytokens" | "coverage">("lures");
+  const [tab, setTab] = useState<"lures" | "templates" | "edge" | "honeytokens" | "coverage">("lures");
   return (
     <div className="space-y-5">
       <Segmented
@@ -671,11 +683,12 @@ export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute)
         options={[
           { value: "lures", label: "Lures" },
           { value: "templates", label: "Templates" },
+          { value: "edge", label: "Edge" },
           { value: "honeytokens", label: "Honeytokens" },
           { value: "coverage", label: "Coverage" },
         ]}
       />
-      {tab === "lures" ? <LuresView /> : tab === "templates" ? <TemplateStudio /> : tab === "honeytokens" ? <HoneytokensView /> : <CoverageView onNavigate={onNavigate} />}
+      {tab === "lures" ? <LuresView /> : tab === "templates" ? <TemplateStudio /> : tab === "edge" ? <EdgeView /> : tab === "honeytokens" ? <HoneytokensView /> : <CoverageView onNavigate={onNavigate} />}
     </div>
   );
 }

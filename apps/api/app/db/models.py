@@ -91,6 +91,31 @@ class DeceptionCampaign(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 
+class EdgeWorker(Base):
+    """A Cloudflare edge Worker that diverts recognised offensive agents from a real site into one lure."""
+
+    __tablename__ = "edge_workers"
+    __table_args__ = (UniqueConstraint("tenant_id", "asset_id", name="uq_edge_worker_asset"),
+                      UniqueConstraint("tenant_id", "name", name="uq_edge_worker_name"))
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_assets.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(63), nullable=False)  # Worker script name
+    protected_site: Mapped[str] = mapped_column(String(255), default="", nullable=False)  # what the operator protects
+    honeypot_origin: Mapped[str] = mapped_column(String(255), nullable=False)  # public URL of the sensor
+    mode: Mapped[str] = mapped_column(String(16), default="divert", nullable=False)  # divert | observe
+    options_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    key_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)  # Fernet-sealed edge key
+    connector_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="generated", nullable=False)  # generated | deployed | failed
+    last_error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    deployed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class DeceptionTemplateRecord(Base):
     """A tenant's custom deception template. Content lives in versions; lures pin the version they were made from."""
 
@@ -193,6 +218,8 @@ class DeceptionEventRecord(Base):
     ca_maze: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     ca_followed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     ca_canaries: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    ca_worker: Mapped[str | None] = mapped_column(String(16), nullable=True)  # payload worker that answered
+    ca_diverted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     canary_reused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     best_tier: Mapped[str | None] = mapped_column(String(4), nullable=True)
     ai_kind: Mapped[str | None] = mapped_column(String(8), nullable=True)  # llm | mcp
