@@ -1,4 +1,5 @@
 import { AgentsView } from "../components/AgentsView";
+import { HarnessCoverage } from "../components/HarnessCoverage";
 import type { NavRoute } from "../routes";
 import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -164,6 +165,8 @@ function DetectionCatalogView() {
         <Stat icon={ScanSearch} label="Frameworks covered" loading={!stats} value={stats?.frameworks ?? 0} hint="Agentic attack tools and prompt packs" />
       </div>
 
+      <HarnessCoverage />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Catalog composition */}
         <Card className="p-5">
@@ -210,7 +213,7 @@ function DetectionCatalogView() {
                 <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-[var(--accent-primary)]">
                   {s.name} <ExternalLink className="h-3 w-3" />
                 </a>
-                <span className="font-mono text-[var(--text-muted)]">{s.commit.slice(0, 7)}</span>
+                <span className="font-mono text-[var(--text-muted)]">{s.commit ? s.commit.slice(0, 7) : "mined"}</span>
               </li>
             ))}
           </ul>

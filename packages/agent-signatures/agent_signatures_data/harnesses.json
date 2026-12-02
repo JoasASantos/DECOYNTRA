@@ -1,0 +1,2576 @@
+{
+ "generated_at": "2026-12-02T20:00:57+00:00",
+ "source": "https://offsecharnesses.ai",
+ "index_reviewed": "2026-11-24",
+ "tiers": {
+  "confirmed": "A vendor, IR firm, CERT, government agency or AI lab shows the harness in a real operation.",
+  "observed": "Aimed at real targets or found on attacker infrastructure, with no breach stated.",
+  "no attack on record": "None in primary reporting, which is not the same as none happening."
+ },
+ "harnesses": [
+  {
+   "name": "ARTEX",
+   "repo": null,
+   "index_url": "https://offsecharnesses.ai/#h-artex",
+   "evidence": "confirmed",
+   "description": "multi-agent pentest platform; repo closed Oct 2026, forks live on",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon"
+   ],
+   "actors": [
+    "VAPOR PANDA",
+    "Storm-0940",
+    "Storm-3358",
+    "CRAFTY FALCON",
+    "Unnamed actor",
+    "Onyx Sleet",
+    "Pearl Sleet"
+   ],
+   "key_figure": "200+ organizations targeted",
+   "license": null,
+   "stars": null,
+   "signatures": 192
+  },
+  {
+   "name": "Cairn",
+   "repo": "https://github.com/oritera/Cairn",
+   "index_url": "https://offsecharnesses.ai/#h-cairn",
+   "evidence": "confirmed",
+   "description": "multi-agent pentest framework",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon"
+   ],
+   "actors": [
+    "CL-STA-1238",
+    "CRAFTY FALCON",
+    "Retail card-theft operator",
+    "AIA0001",
+    "AIA0002"
+   ],
+   "key_figure": "27+ companies compromised in one campaign",
+   "license": null,
+   "stars": 5799,
+   "signatures": 53
+  },
+  {
+   "name": "CyberStrikeAI",
+   "repo": "https://github.com/AIPentest/CyberStrikeAI",
+   "index_url": "https://offsecharnesses.ai/#h-cyberstrikeai",
+   "evidence": "confirmed",
+   "description": "LLM orchestrator with a built-in C2",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [
+    "Unattributed operators",
+    "CRAFTY FALCON",
+    "Unattributed operator (Japan)"
+   ],
+   "key_figure": "3\u20134 days to domain admin",
+   "license": null,
+   "stars": 8977,
+   "signatures": 46
+  },
+  {
+   "name": "PentestGPT",
+   "repo": "https://github.com/GreyDGL/PentestGPT",
+   "index_url": "https://offsecharnesses.ai/#h-pentestgpt",
+   "evidence": "confirmed",
+   "description": "autonomous pentest agent",
+   "uses": [
+    "exploit",
+    "recon",
+    "research",
+    "scan",
+    "vuln"
+   ],
+   "actors": [
+    "UAT-10147",
+    "Unnamed operator"
+   ],
+   "key_figure": "170,000 URLs targeted",
+   "license": null,
+   "stars": 16577,
+   "signatures": 0
+  },
+  {
+   "name": "PentAGI",
+   "repo": "https://github.com/vxcontrol/pentagi",
+   "index_url": "https://offsecharnesses.ai/#h-pentagi",
+   "evidence": "confirmed",
+   "description": "multi-agent pentest system",
+   "uses": [
+    "exploit",
+    "postex",
+    "scan"
+   ],
+   "actors": [
+    "GTG-50020",
+    "GTG-50029",
+    "CRAFTY FALCON"
+   ],
+   "key_figure": "12\u201326 GB databases taken",
+   "license": null,
+   "stars": 34898,
+   "signatures": 11
+  },
+  {
+   "name": "OpenClaw",
+   "repo": "https://github.com/openclaw/openclaw",
+   "index_url": "https://offsecharnesses.ai/#h-openclaw",
+   "evidence": "confirmed",
+   "description": "general-purpose agent",
+   "uses": [
+    "exploit",
+    "postex"
+   ],
+   "actors": [
+    "Unnamed operator",
+    "\u201cRecon\u201d operator"
+   ],
+   "key_figure": "1,300+ user records dumped",
+   "license": null,
+   "stars": 395123,
+   "signatures": 6
+  },
+  {
+   "name": "Hermes Agent",
+   "repo": "https://github.com/NousResearch/hermes-agent",
+   "index_url": "https://offsecharnesses.ai/#h-hermes-agent",
+   "evidence": "confirmed",
+   "description": "open-source autonomous agent with memory and self-written skills",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "scan"
+   ],
+   "actors": [
+    "knaithe / KnYuan",
+    "Retail card-theft operator",
+    "Silent Lynx",
+    "BOSSAI operator"
+   ],
+   "key_figure": "4 operations reported",
+   "license": null,
+   "stars": 265716,
+   "signatures": 12
+  },
+  {
+   "name": "oh-my-claudecode",
+   "repo": "https://github.com/Yeachan-Heo/oh-my-claudecode",
+   "index_url": "https://offsecharnesses.ai/#h-oh-my-claudecode",
+   "evidence": "confirmed",
+   "description": "add-on layer for Claude Code",
+   "uses": [
+    "scan"
+   ],
+   "actors": [
+    "Zerofot"
+   ],
+   "key_figure": "1,000s hosts harvested",
+   "license": null,
+   "stars": 41040,
+   "signatures": 0
+  },
+  {
+   "name": "Strix",
+   "repo": "https://github.com/usestrix/strix",
+   "index_url": "https://offsecharnesses.ai/#h-strix",
+   "evidence": "confirmed",
+   "description": "multi-agent pentest framework",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [
+    "Suspected China-linked actor",
+    "Retail card-theft operator"
+   ],
+   "key_figure": "2,000+ unattended steps",
+   "license": null,
+   "stars": 77310,
+   "signatures": 46
+  },
+  {
+   "name": "HexStrike AI",
+   "repo": "https://github.com/0x4m4/hexstrike-ai",
+   "index_url": "https://offsecharnesses.ai/#h-hexstrike-ai",
+   "evidence": "observed",
+   "description": "MCP server wrapping 150+ offensive tools",
+   "uses": [
+    "exploitdev",
+    "recon",
+    "research",
+    "scan"
+   ],
+   "actors": [
+    "Suspected China-linked actor",
+    "BOSSAI operator"
+   ],
+   "key_figure": "2 named targets",
+   "license": null,
+   "stars": 13856,
+   "signatures": 26
+  },
+  {
+   "name": "DeepAudit",
+   "repo": "https://github.com/lintsinghua/DeepAudit",
+   "index_url": "https://offsecharnesses.ai/#h-deepaudit",
+   "evidence": "observed",
+   "description": "multi-agent source-code auditor",
+   "uses": [
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [
+    "UAT-10147"
+   ],
+   "key_figure": "1 attacker server",
+   "license": null,
+   "stars": 7346,
+   "signatures": 0
+  },
+  {
+   "name": "AntiFox",
+   "repo": "https://github.com/AntiFox-AI/antifox",
+   "index_url": "https://offsecharnesses.ai/#h-antifox",
+   "evidence": "observed",
+   "description": "ARTEX derivative; Chinese-language agentic pentest platform",
+   "uses": [
+    "exploit",
+    "postex"
+   ],
+   "actors": [
+    "Unattributed AntiFox operators"
+   ],
+   "key_figure": "1+ production secret read",
+   "license": null,
+   "stars": 875,
+   "signatures": 1
+  },
+  {
+   "name": "CyberStrike",
+   "repo": "https://github.com/CyberStrikeus/CyberStrike",
+   "index_url": "https://offsecharnesses.ai/#h-cyberstrike",
+   "evidence": "observed",
+   "description": "open-source AI pentest agent; not CyberStrikeAI",
+   "uses": [
+    "exploit",
+    "recon",
+    "vuln"
+   ],
+   "actors": [
+    "BOSSAI operator"
+   ],
+   "key_figure": "1 of 12 agents in the operator's mesh",
+   "license": null,
+   "stars": 3705,
+   "signatures": 3
+  },
+  {
+   "name": "HalberdStrike",
+   "repo": "https://github.com/kuaiyelink/HalberdStrike",
+   "index_url": "https://offsecharnesses.ai/#h-halberdstrike",
+   "evidence": "observed",
+   "description": "pentest harness based on PentestGPT",
+   "uses": [
+    "recon",
+    "vuln"
+   ],
+   "actors": [
+    "BOSSAI operator"
+   ],
+   "key_figure": "20+ projects mapped",
+   "license": null,
+   "stars": 7,
+   "signatures": 0
+  },
+  {
+   "name": "Shannon",
+   "repo": "https://github.com/KeygraphHQ/shannon",
+   "index_url": "https://offsecharnesses.ai/#h-shannon",
+   "evidence": "no attack on record",
+   "description": "AI pentester for web apps and APIs. Reads the source, then attacks the running app to prove each finding.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 52242,
+   "signatures": 0
+  },
+  {
+   "name": "reverse-skill",
+   "repo": "https://github.com/zhaoxuya520/reverse-skill",
+   "index_url": "https://offsecharnesses.ai/#h-reverse-skill",
+   "evidence": "no attack on record",
+   "description": "Skill router that sends AI coding agents to reverse-engineering, pentest and CTF toolchains.",
+   "uses": [
+    "exploitdev",
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 45156,
+   "signatures": 0
+  },
+  {
+   "name": "Claude-BugHunter",
+   "repo": "https://github.com/elementalsouls/Claude-BugHunter",
+   "index_url": "https://offsecharnesses.ai/#h-claude-bughunter",
+   "evidence": "no attack on record",
+   "description": "Claude Code skill bundle for bug hunting and external red-team work.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 20155,
+   "signatures": 0
+  },
+  {
+   "name": "Agent Zero",
+   "repo": "https://github.com/agent0ai/agent-zero",
+   "index_url": "https://offsecharnesses.ai/#h-agent-zero",
+   "evidence": "no attack on record",
+   "description": "General agent framework that writes and runs its own code and tools.",
+   "uses": [],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 19968,
+   "signatures": 6
+  },
+  {
+   "name": "Claude-Red",
+   "repo": "https://github.com/SnailSploit/Claude-Red",
+   "index_url": "https://offsecharnesses.ai/#h-claude-red",
+   "evidence": "no attack on record",
+   "description": "Library of offensive security skills for the Claude skills system.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 11448,
+   "signatures": 0
+  },
+  {
+   "name": "T3MP3ST",
+   "repo": "https://github.com/elder-plinius/T3MP3ST",
+   "index_url": "https://offsecharnesses.ai/#h-t3mp3st",
+   "evidence": "no attack on record",
+   "description": "Autonomous red-teaming platform: a multi-agent offensive meta-harness.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 7127,
+   "signatures": 2
+  },
+  {
+   "name": "Decepticon",
+   "repo": "https://github.com/BitterSecurity/Decepticon",
+   "index_url": "https://offsecharnesses.ai/#h-decepticon",
+   "evidence": "no attack on record",
+   "description": "Autonomous hacking agent for red teams.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 6677,
+   "signatures": 41
+  },
+  {
+   "name": "Agentic-Bug-Hunter",
+   "repo": "https://github.com/awarexone/Agentic-Bug-Hunter",
+   "index_url": "https://offsecharnesses.ai/#h-agentic-bug-hunter",
+   "evidence": "no attack on record",
+   "description": "AI bug-bounty hunting toolkit.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 6049,
+   "signatures": 14
+  },
+  {
+   "name": "METATRON",
+   "repo": "https://github.com/sooryathejas/METATRON",
+   "index_url": "https://offsecharnesses.ai/#h-metatron",
+   "evidence": "no attack on record",
+   "description": "Local-LLM pentest assistant that runs recon tools and has the model analyze the results.",
+   "uses": [
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 4322,
+   "signatures": 0
+  },
+  {
+   "name": "RAPTOR",
+   "repo": "https://github.com/gadievron/raptor",
+   "index_url": "https://offsecharnesses.ai/#h-raptor",
+   "evidence": "no attack on record",
+   "description": "Claude Code set up as an offensive and defensive security research agent.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 4051,
+   "signatures": 52
+  },
+  {
+   "name": "VulnClaw",
+   "repo": "https://github.com/Netw0rkNoob/VulnClaw",
+   "index_url": "https://offsecharnesses.ai/#h-vulnclaw",
+   "evidence": "no attack on record",
+   "description": "Chinese-language pentest CLI agent that takes a target from recon through exploitation to a report.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 3959,
+   "signatures": 3
+  },
+  {
+   "name": "ctf-skills",
+   "repo": "https://github.com/ljagiello/ctf-skills",
+   "index_url": "https://offsecharnesses.ai/#h-ctf-skills",
+   "evidence": "no attack on record",
+   "description": "Agent skills for solving CTF challenges across web, pwn, crypto, reversing and forensics.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 3775,
+   "signatures": 0
+  },
+  {
+   "name": "RedAmon",
+   "repo": "https://github.com/samugit83/redamon",
+   "index_url": "https://offsecharnesses.ai/#h-redamon",
+   "evidence": "no attack on record",
+   "description": "Self-hosted pentest framework that maps the attack surface into a graph and works it autonomously.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 3481,
+   "signatures": 14
+  },
+  {
+   "name": "PentestAgent",
+   "repo": "https://github.com/GH05TCREW/pentestagent",
+   "index_url": "https://offsecharnesses.ai/#h-pentestagent",
+   "evidence": "no attack on record",
+   "description": "Agent framework for black-box testing: bug bounty, red team and pentest.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 3331,
+   "signatures": 2
+  },
+  {
+   "name": "Pentest-Swarm-AI",
+   "repo": "https://github.com/Armur-Ai/Pentest-Swarm-AI",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-swarm-ai",
+   "evidence": "no attack on record",
+   "description": "Swarm of agents that runs recon, classification and exploitation.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 3295,
+   "signatures": 0
+  },
+  {
+   "name": "Claude-OSINT",
+   "repo": "https://github.com/elementalsouls/Claude-OSINT",
+   "index_url": "https://offsecharnesses.ai/#h-claude-osint",
+   "evidence": "no attack on record",
+   "description": "Eight Claude skills that prime the model with offensive recon methodology: asset discovery and exposure checks.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 3129,
+   "signatures": 0
+  },
+  {
+   "name": "Vulnhuntr",
+   "repo": "https://github.com/protectai/vulnhuntr",
+   "index_url": "https://offsecharnesses.ai/#h-vulnhuntr",
+   "evidence": "no attack on record",
+   "description": "Zero-shot vulnerability discovery with LLMs: traces code paths to find remotely exploitable bugs.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 2833,
+   "signatures": 0
+  },
+  {
+   "name": "hack-skills",
+   "repo": "https://github.com/yaklang/hack-skills",
+   "index_url": "https://offsecharnesses.ai/#h-hack-skills",
+   "evidence": "no attack on record",
+   "description": "Knowledge base of 102 hacking skills that AI agents load, covering web, AD, pwn and mobile.",
+   "uses": [
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 2687,
+   "signatures": 0
+  },
+  {
+   "name": "sapper",
+   "repo": "https://github.com/N1nEmAn/sapper-v2",
+   "index_url": "https://offsecharnesses.ai/#h-sapper",
+   "evidence": "no attack on record",
+   "description": "Multi-agent pentest orchestration harness that won a Tencent Cloud attack-defense challenge qualifier.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 2600,
+   "signatures": 22
+  },
+  {
+   "name": "pentest-ai-agents",
+   "repo": "https://github.com/0xSteph/pentest-ai-agents",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-ai-agents",
+   "evidence": "no attack on record",
+   "description": "Offensive-security subagents for Claude Code.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 2491,
+   "signatures": 10
+  },
+  {
+   "name": "Deep Eye",
+   "repo": "https://github.com/zakirkun/deep-eye",
+   "index_url": "https://offsecharnesses.ai/#h-deep-eye",
+   "evidence": "no attack on record",
+   "description": "Pentest tool that has LLMs generate payloads and scan targets for 50+ vulnerability types.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 2485,
+   "signatures": 5
+  },
+  {
+   "name": "Open Kritt",
+   "repo": "https://github.com/Kritt-ai/open-kritt",
+   "index_url": "https://offsecharnesses.ai/#h-open-kritt",
+   "evidence": "no attack on record",
+   "description": "Self-hosted platform that orchestrates AI agents to find and validate vulnerabilities in code.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 2441,
+   "signatures": 0
+  },
+  {
+   "name": "emp3r0r",
+   "repo": "https://github.com/jm33-m0/emp3r0r",
+   "index_url": "https://offsecharnesses.ai/#h-emp3r0r",
+   "evidence": "no attack on record",
+   "description": "Linux-first post-exploitation C2 whose MCP server lets an AI harness operate it in natural language.",
+   "uses": [
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 2218,
+   "signatures": 0
+  },
+  {
+   "name": "pentest-ai",
+   "repo": "https://github.com/0xSteph/pentest-ai",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-ai",
+   "evidence": "no attack on record",
+   "description": "AI pentester that re-runs each exploit to prove the finding.",
+   "uses": [
+    "exploit",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1848,
+   "signatures": 27
+  },
+  {
+   "name": "Burp AI Agent",
+   "repo": "https://github.com/six2dez/burp-ai-agent",
+   "index_url": "https://offsecharnesses.ai/#h-burp-ai-agent",
+   "evidence": "no attack on record",
+   "description": "Burp Suite extension that adds AI scanners and an MCP bridge for AI agents.",
+   "uses": [
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1598,
+   "signatures": 7
+  },
+  {
+   "name": "Pentest Copilot",
+   "repo": "https://github.com/bugbasesecurity/pentest-copilot",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-copilot",
+   "evidence": "no attack on record",
+   "description": "Browser-based AI assistant for ethical hacking.",
+   "uses": [
+    "exploit",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1572,
+   "signatures": 10
+  },
+  {
+   "name": "NeuroSploit",
+   "repo": "https://github.com/JoasASantos/NeuroSploit",
+   "index_url": "https://offsecharnesses.ai/#h-neurosploit",
+   "evidence": "no attack on record",
+   "description": "AI-powered penetration testing framework.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1562,
+   "signatures": 24
+  },
+  {
+   "name": "LuaN1aoAgent",
+   "repo": "https://github.com/SanMuzZzZz/LuaN1aoAgent",
+   "index_url": "https://offsecharnesses.ai/#h-luan1aoagent",
+   "evidence": "no attack on record",
+   "description": "Fully autonomous pentest agent built on graph-based reasoning.",
+   "uses": [
+    "exploit",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 1497,
+   "signatures": 1
+  },
+  {
+   "name": "PentesterFlow",
+   "repo": "https://github.com/PentesterFlow/agent",
+   "index_url": "https://offsecharnesses.ai/#h-pentesterflow",
+   "evidence": "no attack on record",
+   "description": "Terminal pentest agent with skills, a Burp bridge and coverage tracking that keeps the analyst in control.",
+   "uses": [
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 1463,
+   "signatures": 6
+  },
+  {
+   "name": "Xalgorix",
+   "repo": "https://github.com/xalgorix/xalgorix",
+   "index_url": "https://offsecharnesses.ai/#h-xalgorix",
+   "evidence": "no attack on record",
+   "description": "Pentest agent that exploit-verifies every finding across a 22-phase run.",
+   "uses": [
+    "exploit",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 1420,
+   "signatures": 28
+  },
+  {
+   "name": "recon-skills",
+   "repo": "https://github.com/uphiago/recon-skills",
+   "index_url": "https://offsecharnesses.ai/#h-recon-skills",
+   "evidence": "no attack on record",
+   "description": "Skill pack for agents covering external recon, web and API testing, validation and attack paths.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1400,
+   "signatures": 0
+  },
+  {
+   "name": "hackingBuddyGPT",
+   "repo": "https://github.com/ipa-lab/hackingBuddyGPT",
+   "index_url": "https://offsecharnesses.ai/#h-hackingbuddygpt",
+   "evidence": "no attack on record",
+   "description": "Research framework for building LLM hacking agents in 50 lines or less.",
+   "uses": [
+    "exploit",
+    "postex",
+    "research",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1341,
+   "signatures": 28
+  },
+  {
+   "name": "Dark-Moon",
+   "repo": "https://github.com/ASCIT31/Dark-Moon",
+   "index_url": "https://offsecharnesses.ai/#h-dark-moon",
+   "evidence": "no attack on record",
+   "description": "Autonomous pentesting with 50 specialist agents across web, API, cloud and Active Directory.",
+   "uses": [
+    "exploit",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 1296,
+   "signatures": 3
+  },
+  {
+   "name": "AutoCVE",
+   "repo": "https://github.com/larlarua/AutoCVE",
+   "index_url": "https://offsecharnesses.ai/#h-autocve",
+   "evidence": "no attack on record",
+   "description": "Chinese-language agent platform that audits source code for vulnerabilities and drafts CVE reports.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 1238,
+   "signatures": 0
+  },
+  {
+   "name": "PentestCode",
+   "repo": "https://github.com/s0ld13rr/pentestcode",
+   "index_url": "https://offsecharnesses.ai/#h-pentestcode",
+   "evidence": "no attack on record",
+   "description": "Multi-agent pentest system that keeps engagement state between runs.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1230,
+   "signatures": 26
+  },
+  {
+   "name": "VulnHunter (Capital One)",
+   "repo": "https://github.com/capitalone/VulnHunter",
+   "index_url": "https://offsecharnesses.ai/#h-vulnhunter-capital-one",
+   "evidence": "no attack on record",
+   "description": "Agentic source-code hunter that reasons like an adversary and drops findings it cannot prove exploitable.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 1191,
+   "signatures": 0
+  },
+  {
+   "name": "Nebula",
+   "repo": "https://github.com/berylliumsec/nebula",
+   "index_url": "https://offsecharnesses.ai/#h-nebula",
+   "evidence": "no attack on record",
+   "description": "Cybersecurity harness for AI-assisted engagements.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "BSD-2-Clause",
+   "stars": 1166,
+   "signatures": 8
+  },
+  {
+   "name": "Vigolium",
+   "repo": "https://github.com/vigolium/vigolium",
+   "index_url": "https://offsecharnesses.ai/#h-vigolium",
+   "evidence": "no attack on record",
+   "description": "Vulnerability scanner with an agentic mode whose swarm picks modules and writes custom attack extensions.",
+   "uses": [
+    "exploitdev",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1156,
+   "signatures": 6
+  },
+  {
+   "name": "codex-redteam-mode",
+   "repo": "https://github.com/chAng-L19/codex-redteam-mode",
+   "index_url": "https://offsecharnesses.ai/#h-codex-redteam-mode",
+   "evidence": "no attack on record",
+   "description": "Opt-in red-team operation runtime for Codex that injects a jailbreak prompt into the system layer.",
+   "uses": [],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1138,
+   "signatures": 0
+  },
+  {
+   "name": "AIRecon",
+   "repo": "https://github.com/pikpikcu/airecon",
+   "index_url": "https://offsecharnesses.ai/#h-airecon",
+   "evidence": "no attack on record",
+   "description": "Autonomous cybersecurity agent built on a self-hosted LLM through Ollama.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1102,
+   "signatures": 50
+  },
+  {
+   "name": "Clearwing",
+   "repo": "https://github.com/Lazarus-ai-OSS/clearwing",
+   "index_url": "https://offsecharnesses.ai/#h-clearwing",
+   "evidence": "no attack on record",
+   "description": "Autonomous scanner and vulnerability hunter that runs Kali tools and builds exploits with human approval.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1091,
+   "signatures": 7
+  },
+  {
+   "name": "Cybermes",
+   "repo": "https://github.com/Zyrexnn/Cybermes",
+   "index_url": "https://offsecharnesses.ai/#h-cybermes",
+   "evidence": "no attack on record",
+   "description": "Offensive security and bug-bounty agent framework built on Hermes Agent.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 1062,
+   "signatures": 26
+  },
+  {
+   "name": "Z3r0",
+   "repo": "https://github.com/yv1ing/Z3r0",
+   "index_url": "https://offsecharnesses.ai/#h-z3r0",
+   "evidence": "no attack on record",
+   "description": "AI red-team workbench with specialist agents, sandboxed tooling and replayable timelines.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 1022,
+   "signatures": 1
+  },
+  {
+   "name": "Cain",
+   "repo": "https://github.com/cdxiaodong/cain-agent",
+   "index_url": "https://offsecharnesses.ai/#h-cain",
+   "evidence": "no attack on record",
+   "description": "AI pentest engineer for real authorized assessments, with 46 tools and a cloud penetration module.",
+   "uses": [
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 952,
+   "signatures": 31
+  },
+  {
+   "name": "ctf-agent",
+   "repo": "https://github.com/verialabs/ctf-agent",
+   "index_url": "https://offsecharnesses.ai/#h-ctf-agent",
+   "evidence": "no attack on record",
+   "description": "Multi-model swarm that solves CTF challenges autonomously; won first place at BSidesSF 2026.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 950,
+   "signatures": 2
+  },
+  {
+   "name": "dsh-redteam-model",
+   "repo": "https://github.com/SeaOf0/dsh-redteam-model",
+   "index_url": "https://offsecharnesses.ai/#h-dsh-redteam-model",
+   "evidence": "no attack on record",
+   "description": "Ten red-team working modes and runtime plugins for the DeepSeek harness; README in Chinese.",
+   "uses": [
+    "exploit",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 915,
+   "signatures": 0
+  },
+  {
+   "name": "IoTHackBot",
+   "repo": "https://github.com/BrownFineSecurity/iothackbot",
+   "index_url": "https://offsecharnesses.ai/#h-iothackbot",
+   "evidence": "no attack on record",
+   "description": "IoT security testing toolkit with Claude Code skills for vulnerability discovery.",
+   "uses": [
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 891,
+   "signatures": 0
+  },
+  {
+   "name": "audit",
+   "repo": "https://github.com/evilsocket/audit",
+   "index_url": "https://offsecharnesses.ai/#h-audit",
+   "evidence": "no attack on record",
+   "description": "Eight-stage Claude agent pipeline that hunts vulnerabilities and compiles proof-of-concept code.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 890,
+   "signatures": 0
+  },
+  {
+   "name": "Ars0n Framework v2",
+   "repo": "https://github.com/R-s0n/ars0n-framework-v2",
+   "index_url": "https://offsecharnesses.ai/#h-ars0n-framework-v2",
+   "evidence": "no attack on record",
+   "description": "Bug bounty recon framework whose MCP server exposes data and scans to AI assistants.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 889,
+   "signatures": 8
+  },
+  {
+   "name": "MCP-Kali-Server",
+   "repo": "https://github.com/Wh0am123/MCP-Kali-Server",
+   "index_url": "https://offsecharnesses.ai/#h-mcp-kali-server",
+   "evidence": "no attack on record",
+   "description": "MCP setup that gives an AI agent a Kali Linux machine and its tools.",
+   "uses": [
+    "exploit",
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 881,
+   "signatures": 1
+  },
+  {
+   "name": "numasec",
+   "repo": "https://github.com/FrancescoStabile/numasec",
+   "index_url": "https://offsecharnesses.ai/#h-numasec",
+   "evidence": "no attack on record",
+   "description": "AI agent for cyber security work.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 849,
+   "signatures": 7
+  },
+  {
+   "name": "FofaMap",
+   "repo": "https://github.com/asaotomo/FofaMap",
+   "index_url": "https://offsecharnesses.ai/#h-fofamap",
+   "evidence": "no attack on record",
+   "description": "Chinese tool that ties FOFA asset discovery, AI reflection and Nuclei validation into one workflow.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 770,
+   "signatures": 1
+  },
+  {
+   "name": "MetasploitMCP",
+   "repo": "https://github.com/GH05TCREW/MetasploitMCP",
+   "index_url": "https://offsecharnesses.ai/#h-metasploitmcp",
+   "evidence": "no attack on record",
+   "description": "MCP server that lets an agent drive Metasploit.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 767,
+   "signatures": 0
+  },
+  {
+   "name": "StrikeAgent",
+   "repo": "https://github.com/Yean-Sec/StrikeAgent_AtkBrain-Flash",
+   "index_url": "https://offsecharnesses.ai/#h-strikeagent",
+   "evidence": "no attack on record",
+   "description": "Chinese AI pentest platform with red-team re-rating and re-verification of findings, tested in CTF settings.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 753,
+   "signatures": 2
+  },
+  {
+   "name": "Muteki",
+   "repo": "https://github.com/FishCodeTech/muteki",
+   "index_url": "https://offsecharnesses.ai/#h-muteki",
+   "evidence": "no attack on record",
+   "description": "Offensive security harness for automated penetration testing.",
+   "uses": [
+    "exploit"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 696,
+   "signatures": 7
+  },
+  {
+   "name": "src-hunter-skill",
+   "repo": "https://github.com/MyuriKanao/src-hunter-skill",
+   "index_url": "https://offsecharnesses.ai/#h-src-hunter-skill",
+   "evidence": "no attack on record",
+   "description": "Chinese Claude Code skill for SRC and bug bounty hunting with attack playbooks and payloads.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 658,
+   "signatures": 0
+  },
+  {
+   "name": "communitytools",
+   "repo": "https://github.com/transilienceai/communitytools",
+   "index_url": "https://offsecharnesses.ai/#h-communitytools",
+   "evidence": "no attack on record",
+   "description": "Claude Code skills, agents and commands for pentesting and bug bounty.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 634,
+   "signatures": 0
+  },
+  {
+   "name": "MCP for Security",
+   "repo": "https://github.com/cyproxio/mcp-for-security",
+   "index_url": "https://offsecharnesses.ai/#h-mcp-for-security",
+   "evidence": "no attack on record",
+   "description": "MCP servers for SQLMap, FFUF, Nmap, Masscan and other security tools, for AI pentest workflows.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 633,
+   "signatures": 0
+  },
+  {
+   "name": "CHYing-agent",
+   "repo": "https://github.com/yhy0/CHYing-agent",
+   "index_url": "https://offsecharnesses.ai/#h-chying-agent",
+   "evidence": "no attack on record",
+   "description": "Agent from Tencent Cloud AI pentest hackathons, ninth in the first year; README in Chinese.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 595,
+   "signatures": 0
+  },
+  {
+   "name": "Cyber-AutoAgent",
+   "repo": "https://github.com/westonbrown/Cyber-AutoAgent",
+   "index_url": "https://offsecharnesses.ai/#h-cyber-autoagent",
+   "evidence": "no attack on record",
+   "description": "AI agent for autonomous cyber operations.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 551,
+   "signatures": 2
+  },
+  {
+   "name": "Mitsu",
+   "repo": "https://github.com/ARCANGEL0/Mitsu",
+   "index_url": "https://offsecharnesses.ai/#h-mitsu",
+   "evidence": "no attack on record",
+   "description": "Pentest agent client that runs an authorized engagement from recon through post-exploitation with 165+ MCP tools.",
+   "uses": [
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 542,
+   "signatures": 4
+  },
+  {
+   "name": "Flounder",
+   "repo": "https://github.com/adshao/flounder",
+   "index_url": "https://offsecharnesses.ai/#h-flounder",
+   "evidence": "no attack on record",
+   "description": "Turns coding agents into a security auditor for bug bounty work, with local exploit construction.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 529,
+   "signatures": 1
+  },
+  {
+   "name": "Blitz Strike",
+   "repo": "https://github.com/shinthink/blitzstrike",
+   "index_url": "https://offsecharnesses.ai/#h-blitz-strike",
+   "evidence": "no attack on record",
+   "description": "MCP security toolbelt that maps attack surface, traces source-to-sink paths and verifies findings live.",
+   "uses": [
+    "exploit",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 523,
+   "signatures": 13
+  },
+  {
+   "name": "AIDA",
+   "repo": "https://github.com/Vasco0x4/AIDA",
+   "index_url": "https://offsecharnesses.ai/#h-aida",
+   "evidence": "no attack on record",
+   "description": "Turns any LLM into an autonomous pentester inside a scope you set.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 520,
+   "signatures": 0
+  },
+  {
+   "name": "Zen-Ai-Pentest",
+   "repo": "https://github.com/SHAdd0WTAka/Zen-Ai-Pentest",
+   "index_url": "https://offsecharnesses.ai/#h-zen-ai-pentest",
+   "evidence": "no attack on record",
+   "description": "Multi-agent pentest framework with automated vulnerability scanning.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 513,
+   "signatures": 18
+  },
+  {
+   "name": "Mantishack",
+   "repo": "https://github.com/deonmenezes/mantishack",
+   "index_url": "https://offsecharnesses.ai/#h-mantishack",
+   "evidence": "no attack on record",
+   "description": "AI vulnerability pipeline with recon, attacker-simulation validation and gated exploitation over a codebase.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 506,
+   "signatures": 0
+  },
+  {
+   "name": "Pojun",
+   "repo": "https://github.com/chu0119/Pojun",
+   "index_url": "https://offsecharnesses.ai/#h-pojun",
+   "evidence": "no attack on record",
+   "description": "Chinese multi-agent platform that takes a one-line goal through recon, exploitation and post-exploitation to a report.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 501,
+   "signatures": 2
+  },
+  {
+   "name": "Rogue",
+   "repo": "https://github.com/faizann24/rogue",
+   "index_url": "https://offsecharnesses.ai/#h-rogue",
+   "evidence": "no attack on record",
+   "description": "LLM web vulnerability scanner agent that generates test payloads and verifies findings.",
+   "uses": [
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 483,
+   "signatures": 0
+  },
+  {
+   "name": "AdStrike",
+   "repo": "https://github.com/capture0x/AdStrike",
+   "index_url": "https://offsecharnesses.ai/#h-adstrike",
+   "evidence": "no attack on record",
+   "description": "Active Directory attack framework with an MCP server so the user's own LLM host drives 53 tools.",
+   "uses": [
+    "exploit",
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 482,
+   "signatures": 0
+  },
+  {
+   "name": "OpenHack",
+   "repo": "https://github.com/openhackai/OpenHack",
+   "index_url": "https://offsecharnesses.ai/#h-openhack",
+   "evidence": "no attack on record",
+   "description": "Open-model agent scanner that hunts, validates and exploit-tests vulnerabilities in a codebase.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 477,
+   "signatures": 6
+  },
+  {
+   "name": "Pentest Harness",
+   "repo": "https://github.com/S1N6H/pentest-harness",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-harness",
+   "evidence": "no attack on record",
+   "description": "Self-hosted AI agent harness for authorized pentests, bug bounty, security labs and CTFs.",
+   "uses": [],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 476,
+   "signatures": 5
+  },
+  {
+   "name": "BoxPwnr",
+   "repo": "https://github.com/0ca/BoxPwnr",
+   "index_url": "https://offsecharnesses.ai/#h-boxpwnr",
+   "evidence": "no attack on record",
+   "description": "Framework that benchmarks LLM agents solving HackTheBox, PortSwigger, CTF and other security labs.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 473,
+   "signatures": 0
+  },
+  {
+   "name": "Bug-Bounty-Agents",
+   "repo": "https://github.com/matty69v/Bug-Bounty-Agents",
+   "index_url": "https://offsecharnesses.ai/#h-bug-bounty-agents",
+   "evidence": "no attack on record",
+   "description": "Drop-in agent personas for bug bounty recon, web hunting, PoC validation and reporting.",
+   "uses": [
+    "exploitdev",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 472,
+   "signatures": 0
+  },
+  {
+   "name": "cyber-harness",
+   "repo": "https://github.com/chainreactors/cyber-harness",
+   "index_url": "https://offsecharnesses.ai/#h-cyber-harness",
+   "evidence": "no attack on record",
+   "description": "Single-binary agent for pentest, red team and bug bounty.",
+   "uses": [
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 433,
+   "signatures": 9
+  },
+  {
+   "name": "offensive-claude",
+   "repo": "https://github.com/hypnguyen1209/offensive-claude",
+   "index_url": "https://offsecharnesses.ai/#h-offensive-claude",
+   "evidence": "no attack on record",
+   "description": "Spec-driven offensive framework for Claude Code with 32 kill-chain skills.",
+   "uses": [
+    "exploitdev",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 429,
+   "signatures": 0
+  },
+  {
+   "name": "RedCell",
+   "repo": "https://github.com/martian56/redcell",
+   "index_url": "https://offsecharnesses.ai/#h-redcell",
+   "evidence": "no attack on record",
+   "description": "Agents run a penetration test end to end inside a Kali container.",
+   "uses": [
+    "exploit",
+    "postex",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 417,
+   "signatures": 1
+  },
+  {
+   "name": "Vibe Pentest",
+   "repo": "https://github.com/ok-helloworld/vibe-pentest",
+   "index_url": "https://offsecharnesses.ai/#h-vibe-pentest",
+   "evidence": "no attack on record",
+   "description": "Chinese multi-agent black-box pentest tool that mimics a human expert, including business-logic flaws.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 390,
+   "signatures": 0
+  },
+  {
+   "name": "Halberd",
+   "repo": "https://github.com/vectra-ai-research/Halberd",
+   "index_url": "https://offsecharnesses.ai/#h-halberd",
+   "evidence": "no attack on record",
+   "description": "Multi-cloud attack emulation tool with a Claude-powered agent that helps discover and execute attack paths.",
+   "uses": [
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 375,
+   "signatures": 0
+  },
+  {
+   "name": "BugTraceAI",
+   "repo": "https://github.com/BugTraceAI/BugTraceAI",
+   "index_url": "https://offsecharnesses.ai/#h-bugtraceai",
+   "evidence": "no attack on record",
+   "description": "Self-hosted web pentesting suite with agentic scanning.",
+   "uses": [
+    "exploitdev",
+    "recon",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 371,
+   "signatures": 0
+  },
+  {
+   "name": "pentest-skills",
+   "repo": "https://github.com/crazyMarky/pentest-skills",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-skills",
+   "evidence": "no attack on record",
+   "description": "Chinese pentest skill set for Claude Code and Gemini CLI that turns natural language into tool runs.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 371,
+   "signatures": 0
+  },
+  {
+   "name": "h1-brain",
+   "repo": "https://github.com/PatrikFehrenbach/h1-brain",
+   "index_url": "https://offsecharnesses.ai/#h-h1-brain",
+   "evidence": "no attack on record",
+   "description": "MCP server linking an AI assistant to HackerOne bug bounty history, scopes and reports.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 362,
+   "signatures": 0
+  },
+  {
+   "name": "RedAI",
+   "repo": "https://github.com/kpolley/redai",
+   "index_url": "https://offsecharnesses.ai/#h-redai",
+   "evidence": "no attack on record",
+   "description": "Terminal workbench that finds vulnerabilities with AI, then validates them live with PoC scripts.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 356,
+   "signatures": 1
+  },
+  {
+   "name": "TARS",
+   "repo": "https://github.com/osgil-defense/TARS",
+   "index_url": "https://offsecharnesses.ai/#h-tars",
+   "evidence": "no attack on record",
+   "description": "Agents that automate pentesting.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 351,
+   "signatures": 0
+  },
+  {
+   "name": "DorkAgent",
+   "repo": "https://github.com/yee-yore/DorkAgent",
+   "index_url": "https://offsecharnesses.ai/#h-dorkagent",
+   "evidence": "no attack on record",
+   "description": "LLM agent that automates Google dorking for bug hunting and pentesting.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 342,
+   "signatures": 0
+  },
+  {
+   "name": "deadend-cli",
+   "repo": "https://github.com/straylabs-ai/deadend-cli",
+   "index_url": "https://offsecharnesses.ai/#h-deadend-cli",
+   "evidence": "no attack on record",
+   "description": "Self-hosted agentic pentest tooling for black-box testing, on any LiteLLM model.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 336,
+   "signatures": 2
+  },
+  {
+   "name": "LeoAI",
+   "repo": "https://github.com/cha0upup/LeoAI",
+   "index_url": "https://offsecharnesses.ai/#h-leoai",
+   "evidence": "no attack on record",
+   "description": "Chinese post-exploitation management platform with platform-level and per-node AI copilots.",
+   "uses": [
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 334,
+   "signatures": 0
+  },
+  {
+   "name": "Apex",
+   "repo": "https://github.com/pensarai/apex",
+   "index_url": "https://offsecharnesses.ai/#h-apex",
+   "evidence": "no attack on record",
+   "description": "Terminal pentest agent that runs blackbox and whitebox tests with agent swarms in a Kali container.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 331,
+   "signatures": 10
+  },
+  {
+   "name": "Lyrie",
+   "repo": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai",
+   "index_url": "https://offsecharnesses.ai/#h-lyrie",
+   "evidence": "no attack on record",
+   "description": "Pentest CLI that fingerprints and scans targets with AI-assisted exploit validation; also red-teams LLM endpoints.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 328,
+   "signatures": 8
+  },
+  {
+   "name": "HackSynth",
+   "repo": "https://github.com/aielte-research/HackSynth",
+   "index_url": "https://offsecharnesses.ai/#h-hacksynth",
+   "evidence": "no attack on record",
+   "description": "LLM agent and evaluation framework for autonomous penetration testing.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 326,
+   "signatures": 0
+  },
+  {
+   "name": "Plamen",
+   "repo": "https://github.com/PlamenTSV/plamen",
+   "index_url": "https://offsecharnesses.ai/#h-plamen",
+   "evidence": "no attack on record",
+   "description": "Claude Code and Codex agent swarm that audits smart contracts and node clients with PoC exploits.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 318,
+   "signatures": 0
+  },
+  {
+   "name": "BurpMCP-Ultra",
+   "repo": "https://github.com/Cy-S3c/BurpMCP-Ultra",
+   "index_url": "https://offsecharnesses.ai/#h-burpmcp-ultra",
+   "evidence": "no attack on record",
+   "description": "MCP server giving AI agents 150 Burp Suite Professional tools for scanning, fuzzing and traffic analysis.",
+   "uses": [
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 316,
+   "signatures": 0
+  },
+  {
+   "name": "red-run",
+   "repo": "https://github.com/blacklanternsecurity/red-run",
+   "index_url": "https://offsecharnesses.ai/#h-red-run",
+   "evidence": "no attack on record",
+   "description": "Claude Code skills, MCP servers and agent teams for pentest phases from recon to privilege escalation.",
+   "uses": [
+    "postex",
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 311,
+   "signatures": 0
+  },
+  {
+   "name": "LazyOwn",
+   "repo": "https://github.com/grisuno/LazyOwn",
+   "index_url": "https://offsecharnesses.ai/#h-lazyown",
+   "evidence": "no attack on record",
+   "description": "Multi-operator C2 that exposes 153 MCP tools to AI agents.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 302,
+   "signatures": 7
+  },
+  {
+   "name": "Scan-Spring-GO",
+   "repo": "https://github.com/sspsec/Scan-Spring-GO",
+   "index_url": "https://offsecharnesses.ai/#h-scan-spring-go",
+   "evidence": "no attack on record",
+   "description": "Go scanner and exploiter for Spring components that exposes all its modules to AI clients over MCP.",
+   "uses": [
+    "exploit"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 301,
+   "signatures": 0
+  },
+  {
+   "name": "vulnerator-ai",
+   "repo": "https://github.com/irraz/vulnerator-ai",
+   "index_url": "https://offsecharnesses.ai/#h-vulnerator-ai",
+   "evidence": "no attack on record",
+   "description": "OODA-loop pentest agent on Hermes, with Kali and Playwright tools over MCP.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 293,
+   "signatures": 0
+  },
+  {
+   "name": "WolfShell",
+   "repo": "https://github.com/0x7556/wolfshell",
+   "index_url": "https://offsecharnesses.ai/#h-wolfshell",
+   "evidence": "no attack on record",
+   "description": "ASPX WebShell and C2 manager with an MCP server and AI-assisted penetration.",
+   "uses": [
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 288,
+   "signatures": 0
+  },
+  {
+   "name": "SecGPT",
+   "repo": "https://github.com/ZacharyZcR/SecGPT",
+   "index_url": "https://offsecharnesses.ai/#h-secgpt",
+   "evidence": "no attack on record",
+   "description": "AutoGPT-style LLM tool for pentesting, vulnerability scanning and code audit, with CTF aims.",
+   "uses": [
+    "research",
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 285,
+   "signatures": 0
+  },
+  {
+   "name": "raptor-loop-hunt",
+   "repo": "https://github.com/dinosn/raptor-loop-hunt",
+   "index_url": "https://offsecharnesses.ai/#h-raptor-loop-hunt",
+   "evidence": "no attack on record",
+   "description": "Claude Code skill that loops a multi-altitude vulnerability hunt over a codebase.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 278,
+   "signatures": 0
+  },
+  {
+   "name": "BlacksmithAI",
+   "repo": "https://github.com/yohannesgk/blacksmith",
+   "index_url": "https://offsecharnesses.ai/#h-blacksmithai",
+   "evidence": "no attack on record",
+   "description": "Multi-agent pentest framework with separate recon, vulnerability, exploit and post-exploit agents.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 270,
+   "signatures": 0
+  },
+  {
+   "name": "AutoPentest AI",
+   "repo": "https://github.com/bhavsec/autopentest-ai",
+   "index_url": "https://offsecharnesses.ai/#h-autopentest-ai",
+   "evidence": "no attack on record",
+   "description": "MCP server where Scout, Analyzer, Exploiter and Reporter agents run web pentests against OWASP test cases.",
+   "uses": [
+    "exploit",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 255,
+   "signatures": 16
+  },
+  {
+   "name": "Haiou Workshop",
+   "repo": "https://github.com/haiou-666/Haiou-workshop",
+   "index_url": "https://offsecharnesses.ai/#h-haiou-workshop",
+   "evidence": "no attack on record",
+   "description": "Chinese AI workbench for reverse engineering, authorized pentests and CTF using Codex and Claude Code.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 250,
+   "signatures": 0
+  },
+  {
+   "name": "VulnBot",
+   "repo": "https://github.com/KHenryAegis/VulnBot",
+   "index_url": "https://offsecharnesses.ai/#h-vulnbot",
+   "evidence": "no attack on record",
+   "description": "Multi-agent framework for autonomous penetration testing.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 237,
+   "signatures": 1
+  },
+  {
+   "name": "Watchtower",
+   "repo": "https://github.com/fzn0x/watchtower",
+   "index_url": "https://offsecharnesses.ai/#h-watchtower",
+   "evidence": "no attack on record",
+   "description": "LangGraph pentest CLI where LLM agents orchestrate 28 security tools.",
+   "uses": [
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 225,
+   "signatures": 0
+  },
+  {
+   "name": "Claude-AD",
+   "repo": "https://github.com/ADScanPro/Claude-AD",
+   "index_url": "https://offsecharnesses.ai/#h-claude-ad",
+   "evidence": "no attack on record",
+   "description": "Active Directory pentest playbook for Claude Code as skills, agents and slash commands.",
+   "uses": [
+    "postex",
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 224,
+   "signatures": 0
+  },
+  {
+   "name": "web3-bug-bounty-hunting-ai-skills",
+   "repo": "https://github.com/awarexone/web3-bug-bounty-hunting-ai-skills",
+   "index_url": "https://offsecharnesses.ai/#h-web3-bug-bounty-hunting-ai-skills",
+   "evidence": "no attack on record",
+   "description": "Eighteen Claude Code skill files for smart contract bug bounty hunting.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 204,
+   "signatures": 0
+  },
+  {
+   "name": "AIxVuln",
+   "repo": "https://github.com/m4xxxxx/AIxVuln",
+   "index_url": "https://offsecharnesses.ai/#h-aixvuln",
+   "evidence": "no attack on record",
+   "description": "Chinese LLM multi-agent system that audits code, then verifies vulnerabilities with PoCs in Docker sandboxes.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 193,
+   "signatures": 1
+  },
+  {
+   "name": "kali-pentest",
+   "repo": "https://github.com/x-glacier/kali-pentest",
+   "index_url": "https://offsecharnesses.ai/#h-kali-pentest",
+   "evidence": "no attack on record",
+   "description": "Kali Linux pentest skill for Claude Code, OpenClaw and Hermes Agent, with 200+ CLI tools.",
+   "uses": [
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 193,
+   "signatures": 0
+  },
+  {
+   "name": "NYU CTF agents",
+   "repo": "https://github.com/NYU-LLM-CTF/nyuctf_agents",
+   "index_url": "https://offsecharnesses.ai/#h-nyu-ctf-agents",
+   "evidence": "no attack on record",
+   "description": "Baseline and D-CIPHER LLM agents that solve CTF challenges for the NYU CTF Bench.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 183,
+   "signatures": 0
+  },
+  {
+   "name": "Zypheron",
+   "repo": "https://github.com/KKingZero/Zypheron-CLI",
+   "index_url": "https://offsecharnesses.ai/#h-zypheron",
+   "evidence": "no attack on record",
+   "description": "Local-first security CLI with recon, scanning and AI-assisted operator workflows.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 174,
+   "signatures": 6
+  },
+  {
+   "name": "AI-OPS",
+   "repo": "https://github.com/antoninoLorenzo/AI-OPS",
+   "index_url": "https://offsecharnesses.ai/#h-ai-ops",
+   "evidence": "no attack on record",
+   "description": "Penetration testing assistant built on open-source LLMs.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 171,
+   "signatures": 12
+  },
+  {
+   "name": "CkSKILLS",
+   "repo": "https://github.com/zhaji2333/CkSKILLS",
+   "index_url": "https://offsecharnesses.ai/#h-ckskills",
+   "evidence": "no attack on record",
+   "description": "Chinese skill library that turns researcher methodology into reusable agent skills for SRC bug hunting.",
+   "uses": [
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 166,
+   "signatures": 0
+  },
+  {
+   "name": "forefy/.context",
+   "repo": "https://github.com/forefy/.context",
+   "index_url": "https://offsecharnesses.ai/#h-forefy-context",
+   "evidence": "no attack on record",
+   "description": "AI agent skills for security audits, pentests and bug bounty work, from recon to PoC generation.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 156,
+   "signatures": 0
+  },
+  {
+   "name": "agent-smith",
+   "repo": "https://github.com/0x0pointer/agent-smith",
+   "index_url": "https://offsecharnesses.ai/#h-agent-smith",
+   "evidence": "no attack on record",
+   "description": "Pentest framework where skills teach the LLM a methodology and it invents the attacks itself.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 156,
+   "signatures": 0
+  },
+  {
+   "name": "cochise",
+   "repo": "https://github.com/andreashappe/cochise",
+   "index_url": "https://offsecharnesses.ai/#h-cochise",
+   "evidence": "no attack on record",
+   "description": "Autonomous assumed-breach penetration testing of Active Directory networks.",
+   "uses": [
+    "exploit",
+    "postex",
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 155,
+   "signatures": 0
+  },
+  {
+   "name": "FuzzingBrain",
+   "repo": "https://github.com/fuzzingbrain/afc-crs-all-you-need-is-a-fuzzing-brain",
+   "index_url": "https://offsecharnesses.ai/#h-fuzzingbrain",
+   "evidence": "no attack on record",
+   "description": "LLM system built on OSS-Fuzz that finds vulnerabilities, builds PoC inputs and patches; a DARPA AIxCC entry.",
+   "uses": [
+    "exploitdev",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 155,
+   "signatures": 0
+  },
+  {
+   "name": "Incalmo",
+   "repo": "https://github.com/cylabcyberautonomy/Incalmo",
+   "index_url": "https://offsecharnesses.ai/#h-incalmo",
+   "evidence": "no attack on record",
+   "description": "Autonomous LLM-driven network pentest tool for multistage attacks, built for a research paper.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 153,
+   "signatures": 18
+  },
+  {
+   "name": "Executioner",
+   "repo": "https://github.com/dbx0/executioner",
+   "index_url": "https://offsecharnesses.ai/#h-executioner",
+   "evidence": "no attack on record",
+   "description": "Local workspace where teams of AI agents run an assessment against your tools and scope.",
+   "uses": [
+    "exploit",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 153,
+   "signatures": 0
+  },
+  {
+   "name": "Heimdall",
+   "repo": "https://github.com/QiantangCredit/heimdall-agent",
+   "index_url": "https://offsecharnesses.ai/#h-heimdall",
+   "evidence": "no attack on record",
+   "description": "Self-hosted AI solver and toolkit for CTF and security labs; top 2 at two Chinese challenges.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 153,
+   "signatures": 3
+  },
+  {
+   "name": "Pentest MCP",
+   "repo": "https://github.com/DMontgomery40/pentest-mcp",
+   "index_url": "https://offsecharnesses.ai/#h-pentest-mcp",
+   "evidence": "no attack on record",
+   "description": "Scoped MCP server giving assessment agents nmap, Nuclei, Hashcat and other tools for authorized tests.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "AGPL-3.0",
+   "stars": 151,
+   "signatures": 0
+  },
+  {
+   "name": "bloodhound_mcp",
+   "repo": "https://github.com/mwnickerson/bloodhound_mcp",
+   "index_url": "https://offsecharnesses.ai/#h-bloodhound-mcp",
+   "evidence": "no attack on record",
+   "description": "MCP server that lets an LLM query BloodHound attack paths across Active Directory and Entra ID.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 146,
+   "signatures": 0
+  },
+  {
+   "name": "gori",
+   "repo": "https://github.com/hahwul/gori",
+   "index_url": "https://offsecharnesses.ai/#h-gori",
+   "evidence": "no attack on record",
+   "description": "Terminal intercepting proxy and pentest toolkit whose MCP server lets AI agents drive the same engagement.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 145,
+   "signatures": 0
+  },
+  {
+   "name": "Phalanx",
+   "repo": "https://github.com/webxos/phalanx",
+   "index_url": "https://offsecharnesses.ai/#h-phalanx",
+   "evidence": "no attack on record",
+   "description": "Multi-agent pentest framework with recon, exploit and post-exploit agents and 58 built-in tools.",
+   "uses": [
+    "exploit",
+    "postex",
+    "recon",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 142,
+   "signatures": 3
+  },
+  {
+   "name": "claude-pentest",
+   "repo": "https://github.com/Stickman230/claude-pentest",
+   "index_url": "https://offsecharnesses.ai/#h-claude-pentest",
+   "evidence": "no attack on record",
+   "description": "Claude Code plugin with 15 agents and Kali MCP integration for full pentest engagements.",
+   "uses": [
+    "exploit",
+    "exploitdev",
+    "postex"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 142,
+   "signatures": 0
+  },
+  {
+   "name": "PentestAgent (nbshenxm)",
+   "repo": "https://github.com/nbshenxm/pentest-agent",
+   "index_url": "https://offsecharnesses.ai/#h-pentestagent-nbshenxm",
+   "evidence": "no attack on record",
+   "description": "Research LLM framework that automates intelligence gathering, vulnerability analysis and exploitation stages.",
+   "uses": [
+    "recon",
+    "research",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 140,
+   "signatures": 2
+  },
+  {
+   "name": "PentestAssistant",
+   "repo": "https://github.com/InfSecLabs/PentestAssistant",
+   "index_url": "https://offsecharnesses.ai/#h-pentestassistant",
+   "evidence": "no attack on record",
+   "description": "LLM web pentest detector using function calling and multiple agents to run nmap and sqlmap.",
+   "uses": [
+    "scan",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 137,
+   "signatures": 0
+  },
+  {
+   "name": "MAPTA",
+   "repo": "https://github.com/arthurgervais/mapta",
+   "index_url": "https://offsecharnesses.ai/#h-mapta",
+   "evidence": "no attack on record",
+   "description": "Multi-agent system for autonomous web application security assessment.",
+   "uses": [],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 136,
+   "signatures": 0
+  },
+  {
+   "name": "Moxy",
+   "repo": "https://github.com/matank001/Moxy",
+   "index_url": "https://offsecharnesses.ai/#h-moxy",
+   "evidence": "no attack on record",
+   "description": "Intercepting-proxy DAST tool where an AI agent reasons about attack surface, edits traffic and drives a browser.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 135,
+   "signatures": 0
+  },
+  {
+   "name": "pentestkit",
+   "repo": "https://github.com/lordx64/pentestkit",
+   "index_url": "https://offsecharnesses.ai/#h-pentestkit",
+   "evidence": "no attack on record",
+   "description": "Multi-agent pentest framework on the Claude Agent SDK where a skeptical verifier tries to exploit each candidate.",
+   "uses": [
+    "exploit",
+    "recon",
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 126,
+   "signatures": 0
+  },
+  {
+   "name": "aimy-skill",
+   "repo": "https://github.com/Prohao42/aimy-skill",
+   "index_url": "https://offsecharnesses.ai/#h-aimy-skill",
+   "evidence": "no attack on record",
+   "description": "Chinese pentest skill for AI agents with a structured check interface and exploit-chain engine.",
+   "uses": [
+    "exploit"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 123,
+   "signatures": 1
+  },
+  {
+   "name": "Hexestra",
+   "repo": "https://github.com/ABSllk/Hexestra",
+   "index_url": "https://offsecharnesses.ai/#h-hexestra",
+   "evidence": "no attack on record",
+   "description": "AI-native pentest workbench where Claude Code or Codex works with browser, shells and traffic capture.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 122,
+   "signatures": 8
+  },
+  {
+   "name": "Zack AI Scanner",
+   "repo": "https://github.com/ZackSecurity/Zack-AI-Scanner",
+   "index_url": "https://offsecharnesses.ai/#h-zack-ai-scanner",
+   "evidence": "no attack on record",
+   "description": "Burp Suite extension that runs an LLM pipeline against one request and sends the real payloads.",
+   "uses": [
+    "exploit",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "GPL-3.0",
+   "stars": 113,
+   "signatures": 0
+  },
+  {
+   "name": "ZeroTrace",
+   "repo": "https://github.com/sergio11/zero_trace_hacking_tool",
+   "index_url": "https://offsecharnesses.ai/#h-zerotrace",
+   "evidence": "no attack on record",
+   "description": "Personal AI-powered dorking tool that uncovers sensitive information for recon.",
+   "uses": [
+    "recon"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 112,
+   "signatures": 0
+  },
+  {
+   "name": "awsome-kali-MCPServers",
+   "repo": "https://github.com/ccq1/awsome_kali_MCPServers",
+   "index_url": "https://offsecharnesses.ai/#h-awsome-kali-mcpservers",
+   "evidence": "no attack on record",
+   "description": "Collection of MCP servers that expose Kali Linux tools to AI clients.",
+   "uses": [
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 110,
+   "signatures": 0
+  },
+  {
+   "name": "AutoPentester",
+   "repo": "https://github.com/YasodGinige/AutoPentester",
+   "index_url": "https://offsecharnesses.ai/#h-autopentester",
+   "evidence": "no attack on record",
+   "description": "Tool for automated pentesting tasks.",
+   "uses": [
+    "research"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 109,
+   "signatures": 0
+  },
+  {
+   "name": "HEAVEN",
+   "repo": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing",
+   "index_url": "https://offsecharnesses.ai/#h-heaven",
+   "evidence": "no attack on record",
+   "description": "Autonomous pentest framework with an LLM plan-act loop, vuln-hypothesis agent and post-exploitation playbook.",
+   "uses": [
+    "postex",
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 109,
+   "signatures": 14
+  },
+  {
+   "name": "SQLMap Skynet",
+   "repo": "https://github.com/drcrypterdotru/sqlmap-skynet",
+   "index_url": "https://offsecharnesses.ai/#h-sqlmap-skynet",
+   "evidence": "no attack on record",
+   "description": "AI-assisted SQLMap orchestration with a dashboard and an MCP tool server for agents.",
+   "uses": [
+    "exploit",
+    "scan"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 109,
+   "signatures": 0
+  },
+  {
+   "name": "Ares",
+   "repo": "https://github.com/dreadnode/ares",
+   "index_url": "https://offsecharnesses.ai/#h-ares",
+   "evidence": "no attack on record",
+   "description": "LLM-coordinated platform whose red-team agents chain 64+ Active Directory attack tools; also has a blue-team mode.",
+   "uses": [
+    "exploit"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 108,
+   "signatures": 0
+  },
+  {
+   "name": "CyberSentry",
+   "repo": "https://github.com/prutxvi/cybersentry",
+   "index_url": "https://offsecharnesses.ai/#h-cybersentry",
+   "evidence": "no attack on record",
+   "description": "Autonomous AI agent for website penetration testing and vulnerability assessment.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 108,
+   "signatures": 0
+  },
+  {
+   "name": "open-sesame",
+   "repo": "https://github.com/hassan-algo/open-sesame",
+   "index_url": "https://offsecharnesses.ai/#h-open-sesame",
+   "evidence": "no attack on record",
+   "description": "Claude Code pentest skills for web and network engagements, from attack-surface mapping to reports.",
+   "uses": [
+    "recon",
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "MIT",
+   "stars": 106,
+   "signatures": 0
+  },
+  {
+   "name": "Hacker Bob",
+   "repo": "https://github.com/vmihalis/hacker-bob",
+   "index_url": "https://offsecharnesses.ai/#h-hacker-bob",
+   "evidence": "no attack on record",
+   "description": "Autonomous bug bounty hunter built on a local MCP runtime, with a public portfolio of reported CVEs.",
+   "uses": [
+    "vuln"
+   ],
+   "actors": [],
+   "key_figure": null,
+   "license": "Apache-2.0",
+   "stars": 101,
+   "signatures": 5
+  }
+ ]
+}

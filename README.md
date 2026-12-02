@@ -36,7 +36,7 @@ DECOYNTRA is an AI-native, multi-tenant **Adaptive Cyber Deception Platform** (`
 ## Offensive AI Agent Detection & SIEM/TI Connectors
 
 DECOYNTRA's thesis is an agent that fights offensive agents. Every request that reaches a decoy is matched against a
-catalog of **~1,000 offensive-AI-agent fingerprints** (≈90 frameworks: ARTEX, PentAGI, HexStrike, NeuroSploit,
+catalog of **~1,100 offensive-AI-agent fingerprints** (100+ frameworks, cross-checked against the [Offsec Harness Index](https://offsecharnesses.ai): ARTEX, PentAGI, HexStrike, NeuroSploit,
 CyberStrikeAI, Cairn, …) built from MIT-licensed research — see [`packages/agent-signatures/NOTICE.md`](packages/agent-signatures/NOTICE.md).
 
 - **Sensor-side, pre-redaction matching** (`services/deception-runtime`): some fingerprints are the frameworks' own canary

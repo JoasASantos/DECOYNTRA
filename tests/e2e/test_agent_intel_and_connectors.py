@@ -254,3 +254,14 @@ def test_taxii_server_serves_catalog_and_tenant_indicators(test_client, recorder
     assert client.get("/taxii2/", headers=basic).status_code == 401
     fresh = {"Authorization": "Basic " + base64.b64encode(f"{tenant_id}:{rotated['password']}".encode()).decode()}
     assert client.get("/taxii2/", headers=fresh).status_code == 200
+
+
+def test_harness_index_coverage_endpoint(test_client):
+    client, _ = test_client
+    reg = client.post(f"{API}/auth/register", json={"tenant_name": "Harness Lab", "email": "harness@lab.io",
+                                                     "password": "HarnessLab!2026x", "full_name": "SOC"})
+    h = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    d = client.get(f"{API}/intel/harnesses", headers=h).json()
+    assert d["total"] >= 150 and 0 < d["covered"] <= d["total"] and d["seen_in_attacks"] >= 10
+    artex = next(x for x in d["harnesses"] if x["name"] == "ARTEX")
+    assert artex["signatures"] > 0 and artex["evidence"] == "confirmed"

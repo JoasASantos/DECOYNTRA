@@ -1,0 +1,2189 @@
+{
+ "generated_at": "2026-12-02T20:00:57+00:00",
+ "count": 110,
+ "sources": [
+  {
+   "name": "decoyntra/harness-mining",
+   "url": "https://offsecharnesses.ai",
+   "license": "fingerprints are short factual literals; each links to the file and commit it came from",
+   "index_reviewed": "2026-11-24"
+  }
+ ],
+ "signatures": [
+  {
+   "id": "OHI-ars0n-framework-v2-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-ars0n-framework",
+   "description": "Request header hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/server/utils/scanHTTP.go#L179"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-ars0n-oracle",
+   "description": "Request header hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/server/utils/vectorCanary_test.go#L405"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-ars0n-probe",
+   "description": "Request header hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/docker/waf-probe/probe/config.py#L253"
+  },
+  {
+   "id": "OHI-hacker-bob-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hacker Bob",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hacker-bob-demo",
+   "description": "Request header hard-coded in the source of Hacker Bob",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vmihalis/hacker-bob/blob/864cea40fab23828cc196d1e35296880373ad6d0/scripts/mock-github-api.js#L93"
+  },
+  {
+   "id": "OHI-heaven-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-heaven-note",
+   "description": "Request header hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/h2c_smuggling.py#L356"
+  },
+  {
+   "id": "OHI-heaven-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-heaven-probe",
+   "description": "Request header hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/web_fuzzer.py#L135"
+  },
+  {
+   "id": "OHI-hexestra-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/scripts/traffic-proxy-smoke.mjs#L151"
+  },
+  {
+   "id": "OHI-hexestra-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-flow-id",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L63"
+  },
+  {
+   "id": "OHI-hexestra-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-host",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L66"
+  },
+  {
+   "id": "OHI-hexestra-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-port",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L67"
+  },
+  {
+   "id": "OHI-hexestra-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-project-id",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L64"
+  },
+  {
+   "id": "OHI-hexestra-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-request-length",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L68"
+  },
+  {
+   "id": "OHI-hexestra-7",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-response-length",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L69"
+  },
+  {
+   "id": "OHI-hexestra-8",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hexestra",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-hexestra-scheme",
+   "description": "Request header hard-coded in the source of Hexestra",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/ABSllk/Hexestra/blob/b56bd56127e52ce4b3da6d067b282f35226aef7e/electron/services/burp-mirror-client.ts#L65"
+  },
+  {
+   "id": "OHI-lyrie-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-lyrie",
+   "description": "Request header hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/pentest/proxy/proxy.test.ts#L173"
+  },
+  {
+   "id": "OHI-lyrie-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-lyrie-service",
+   "description": "Request header hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/pentest/oss-scan/server.ts#L34"
+  },
+  {
+   "id": "OHI-lyrie-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-lyrie-version",
+   "description": "Request header hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/pentest/oss-scan/server.ts#L35"
+  },
+  {
+   "id": "OHI-muteki-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-muteki-csrf",
+   "description": "Request header hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/scripts/smoke-web-release.mjs#L52"
+  },
+  {
+   "id": "OHI-muteki-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-muteki-export-metadata",
+   "description": "Request header hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/crates/server/src/files.rs#L927"
+  },
+  {
+   "id": "OHI-muteki-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-muteki-image-media-type",
+   "description": "Request header hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/crates/server/src/files.rs#L437"
+  },
+  {
+   "id": "OHI-muteki-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-muteki-preview-confirm",
+   "description": "Request header hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/apps/frontend/components/chat/surfaces/PreviewSurface.tsx#L856"
+  },
+  {
+   "id": "OHI-muteki-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-muteki-share-token",
+   "description": "Request header hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/apps/frontend/app/share/[id]/page.tsx#L24"
+  },
+  {
+   "id": "OHI-muteki-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-muteki-workbench",
+   "description": "Request header hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/apps/frontend/middleware.ts#L15"
+  },
+  {
+   "id": "OHI-vigolium-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Vigolium",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-vigolium-pad",
+   "description": "Request header hard-coded in the source of Vigolium",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vigolium/vigolium/blob/ab84b9ae9c41be205b2f29cedbb789e09c12ee5e/pkg/modules/active/cpdos/scanner.go#L384"
+  },
+  {
+   "id": "OHI-z3r0-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Z3r0",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "HEADER",
+   "mitre": [
+    "T1595"
+   ],
+   "field": "header_name",
+   "op": "contains",
+   "nocase": true,
+   "value": "x-z3r0-access-token",
+   "description": "Request header hard-coded in the source of Z3r0",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/yv1ing/Z3r0/blob/659be6359c821db0953eab0da8a7c5168c48f421/web/openapi.json#L7830"
+  },
+  {
+   "id": "OHI-aimy-skill-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "aimy-skill",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "aimy-cloud-pwn/1.0",
+   "description": "User-Agent hard-coded in the source of aimy-skill",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/Prohao42/aimy-skill/blob/acff503b5994eb26c517fc350e7ffa91a28e974c/tools/cloud_pwn.py#L72"
+  },
+  {
+   "id": "OHI-aixvuln-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "AIxVuln",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "aixvuln",
+   "description": "User-Agent hard-coded in the source of AIxVuln",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/m4xxxxx/AIxVuln/blob/7ffe17f14607bbfd1dd4ce413c1b034824efaae9/llm/client_factory.go#L113"
+  },
+  {
+   "id": "OHI-antifox-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "AntiFox",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "antifox/1.0",
+   "description": "User-Agent hard-coded in the source of AntiFox",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/AntiFox-AI/antifox/blob/deef065c4bff34c564e560ab3a7553316e91a5ab/engine/tool/webfetch.go#L188"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "ars0n-framework-v2",
+   "description": "User-Agent hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/server/utils/subdomainScrapingUtils.go#L268"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "ars0n-framework/2.0 (",
+   "description": "User-Agent hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/client/src/modals/FlowConfigureModal.js#L83"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "ars0n-probe/2.0 (",
+   "description": "User-Agent hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/docker/waf-probe/probe/config.py#L255"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-7",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "ars0n-sccheck (supply-chain audit)",
+   "description": "User-Agent hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/scripts/supply-chain/sccheck.mjs#L55"
+  },
+  {
+   "id": "OHI-ars0n-framework-v2-8",
+   "source": "decoyntra/harness-mining",
+   "framework": "Ars0n Framework v2",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "ars0n/1.0",
+   "description": "User-Agent hard-coded in the source of Ars0n Framework v2",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/R-s0n/ars0n-framework-v2/blob/c2bd4279a14cd8cc6324781fb6f56c55da6bb610/server/utils/wildcardWiringGauCtlShufflednsCewl_test.go#L412"
+  },
+  {
+   "id": "OHI-hermes-agent-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "codex_cli_rs/0.0.0 (hermes agent)",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/agent/codex_headers.py#L53"
+  },
+  {
+   "id": "OHI-cyberstrike-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "CyberStrike",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "cyberstrike",
+   "description": "User-Agent hard-coded in the source of CyberStrike",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/CyberStrikeus/CyberStrike/blob/49e3e22d2b6eb862c63180e20b54d4aa20ba3a19/packages/console/function/src/auth.ts#L114"
+  },
+  {
+   "id": "OHI-cyberstrike-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "CyberStrike",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "cyberstrike-console",
+   "description": "User-Agent hard-coded in the source of CyberStrike",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/CyberStrikeus/CyberStrike/blob/49e3e22d2b6eb862c63180e20b54d4aa20ba3a19/packages/console/app/src/lib/changelog.ts#L45"
+  },
+  {
+   "id": "OHI-cyberstrike-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "CyberStrike",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "cyberstrike/",
+   "description": "User-Agent hard-coded in the source of CyberStrike",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/CyberStrikeus/CyberStrike/blob/49e3e22d2b6eb862c63180e20b54d4aa20ba3a19/packages/core/src/models-dev.ts#L23"
+  },
+  {
+   "id": "OHI-deep-eye-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Deep Eye",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "deep-eye",
+   "description": "User-Agent hard-coded in the source of Deep Eye",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/zakirkun/deep-eye/blob/e4397d17fcd6820489f36e0ed52f120d8a6b0c3d/modules/reconnaissance/osint_enhanced.py#L123"
+  },
+  {
+   "id": "OHI-deep-eye-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Deep Eye",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "deep-eye/1.0",
+   "description": "User-Agent hard-coded in the source of Deep Eye",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/zakirkun/deep-eye/blob/e4397d17fcd6820489f36e0ed52f120d8a6b0c3d/utils/config_loader.py#L84"
+  },
+  {
+   "id": "OHI-deep-eye-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Deep Eye",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "deep-eye/1.0 (security scanner)",
+   "description": "User-Agent hard-coded in the source of Deep Eye",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/zakirkun/deep-eye/blob/e4397d17fcd6820489f36e0ed52f120d8a6b0c3d/config/config.example.yaml#L123"
+  },
+  {
+   "id": "OHI-deep-eye-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Deep Eye",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "deep-eye/1.4",
+   "description": "User-Agent hard-coded in the source of Deep Eye",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/zakirkun/deep-eye/blob/e4397d17fcd6820489f36e0ed52f120d8a6b0c3d/modules/cve_intelligence/live_lookup.py#L166"
+  },
+  {
+   "id": "OHI-deep-eye-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Deep Eye",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "deep-eye/1.4 (security scanner)",
+   "description": "User-Agent hard-coded in the source of Deep Eye",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/zakirkun/deep-eye/blob/e4397d17fcd6820489f36e0ed52f120d8a6b0c3d/utils/onboard.py#L395"
+  },
+  {
+   "id": "OHI-flounder-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Flounder",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "flounder-prepare/0.1 (",
+   "description": "User-Agent hard-coded in the source of Flounder",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/adshao/flounder/blob/6d03197c4f2631df43e7c74f9d10ad72e54ec8fc/src/agent/package-source.ts#L185"
+  },
+  {
+   "id": "OHI-fofamap-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "FofaMap",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "fofamap/",
+   "description": "User-Agent hard-coded in the source of FofaMap",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/asaotomo/FofaMap/blob/e1486e412e1f9996d09d1841b2918e8376fdef8d/core/research.py#L172"
+  },
+  {
+   "id": "OHI-hacker-bob-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hacker Bob",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hackerbob-readonly-confirmer/1",
+   "description": "User-Agent hard-coded in the source of Hacker Bob",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vmihalis/hacker-bob/blob/864cea40fab23828cc196d1e35296880373ad6d0/mcp/domains/web/offensive-confirmer.js#L54"
+  },
+  {
+   "id": "OHI-hacker-bob-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hacker Bob",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hackerbob-xss-reflect/1",
+   "description": "User-Agent hard-coded in the source of Hacker Bob",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vmihalis/hacker-bob/blob/864cea40fab23828cc196d1e35296880373ad6d0/mcp/domains/web/offensive-reflect-producer.js#L532"
+  },
+  {
+   "id": "OHI-heaven-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heaven-sca",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/dep_confusion.py#L161"
+  },
+  {
+   "id": "OHI-heaven-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heaven-scanner/1.0",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/idor_scanner.py#L258"
+  },
+  {
+   "id": "OHI-heaven-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heaven-takeoverscanner/2.0",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/recon/dns_recon.py#L273"
+  },
+  {
+   "id": "OHI-heaven-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heaven-webtech/1.0",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/recon/web_tech.py#L266"
+  },
+  {
+   "id": "OHI-heimdall-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Heimdall",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heimdall-chisel",
+   "description": "User-Agent hard-coded in the source of Heimdall",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/QiantangCredit/heimdall-agent/blob/8a2e9c51096c63676f4d9f6a2345fc4a2f26912e/scripts/install/install-chisel.sh#L35"
+  },
+  {
+   "id": "OHI-heimdall-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Heimdall",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heimdall-inimage",
+   "description": "User-Agent hard-coded in the source of Heimdall",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/QiantangCredit/heimdall-agent/blob/8a2e9c51096c63676f4d9f6a2345fc4a2f26912e/scripts/install/install-dirscan.sh#L44"
+  },
+  {
+   "id": "OHI-heimdall-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Heimdall",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "heimdall-nuclei-cves",
+   "description": "User-Agent hard-coded in the source of Heimdall",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/QiantangCredit/heimdall-agent/blob/8a2e9c51096c63676f4d9f6a2345fc4a2f26912e/scripts/install/install-nuclei-cves.sh#L35"
+  },
+  {
+   "id": "OHI-hermes-agent-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermes-agent",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/tui_gateway/methods_images.py#L29"
+  },
+  {
+   "id": "OHI-hermes-agent-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermes-agent osint-investigation",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/optional-skills/research/osint-investigation/scripts/fetch_usaspending.py#L62"
+  },
+  {
+   "id": "OHI-hermes-agent-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermes-agent osint-investigation skill",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/optional-skills/research/osint-investigation/scripts/fetch_icij_offshore.py#L66"
+  },
+  {
+   "id": "OHI-hermes-agent-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermes-agent/1.0",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/optional-skills/finance/polymarket/scripts/polymarket.py#L29"
+  },
+  {
+   "id": "OHI-hermes-agent-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermes-pm",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/pm/update.py#L189"
+  },
+  {
+   "id": "OHI-hermes-agent-7",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermesagent/",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/agent/codex_headers.py#L49"
+  },
+  {
+   "id": "OHI-hermes-agent-8",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermesagent/1.0",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/skills/research/arxiv/scripts/search_arxiv.py#L46"
+  },
+  {
+   "id": "OHI-hermes-agent-9",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "hermesagent/1.0 (contact: hermes@agent.ai)",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/skills/productivity/maps/scripts/maps_client.py#L31"
+  },
+  {
+   "id": "OHI-luan1aoagent-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "LuaN1aoAgent",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "luan1aoagent/0.1 security-research",
+   "description": "User-Agent hard-coded in the source of LuaN1aoAgent",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/SanMuzZzZz/LuaN1aoAgent/blob/19403774c802cea07c389af56a9310eab190da7a/src/tools/research-tools.ts#L10"
+  },
+  {
+   "id": "OHI-lyrie-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "lyrie-agent/0.3.3 (https://lyrie.ai)",
+   "description": "User-Agent hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/backends/modal.ts#L162"
+  },
+  {
+   "id": "OHI-lyrie-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "lyrie/1.0",
+   "description": "User-Agent hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/skills/builtin-executors.ts#L51"
+  },
+  {
+   "id": "OHI-lyrie-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "lyrieagent/",
+   "description": "User-Agent hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/pentest/threat-intel/client.ts#L69"
+  },
+  {
+   "id": "OHI-hacker-bob-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hacker Bob",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; hacker-bob)",
+   "description": "User-Agent hard-coded in the source of Hacker Bob",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vmihalis/hacker-bob/blob/864cea40fab23828cc196d1e35296880373ad6d0/mcp/domains/blockchain/smart-contracts/sc-http-client.js#L11"
+  },
+  {
+   "id": "OHI-hacker-bob-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hacker Bob",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; hacker-bob-public-intel)",
+   "description": "User-Agent hard-coded in the source of Hacker Bob",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vmihalis/hacker-bob/blob/864cea40fab23828cc196d1e35296880373ad6d0/mcp/core/intel/public-intel.js#L204"
+  },
+  {
+   "id": "OHI-heaven-7",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-authscanner/2.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/auth_scanner.py#L1107"
+  },
+  {
+   "id": "OHI-heaven-8",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-clientaudit/1.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/client_audit.py#L487"
+  },
+  {
+   "id": "OHI-heaven-9",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-edgekev/1.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/edge_kev.py#L289"
+  },
+  {
+   "id": "OHI-heaven-10",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-logicscanner/1.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/logic_scanner.py#L475"
+  },
+  {
+   "id": "OHI-heaven-11",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-misconfig/1.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/misconfig_scanner.py#L943"
+  },
+  {
+   "id": "OHI-heaven-12",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-oauthscanner/1.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/oauth_scanner.py#L412"
+  },
+  {
+   "id": "OHI-heaven-13",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-oob/1.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/oob_scanner.py#L302"
+  },
+  {
+   "id": "OHI-heaven-14",
+   "source": "decoyntra/harness-mining",
+   "framework": "HEAVEN",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; heaven-webfuzzer/2.0)",
+   "description": "User-Agent hard-coded in the source of HEAVEN",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/nishu2402/HEAVEN-Autonomous-Penetration-Testing/blob/dffd37eb1201f1ae5a9b2de651d6ca8a0f3d170b/heaven/vulnscan/web_fuzzer.py#L1252"
+  },
+  {
+   "id": "OHI-hermes-agent-10",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; hermesagent/1.0)",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/utils/url_safety.py#L653"
+  },
+  {
+   "id": "OHI-lyrie-7",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; lyrieagent/0.1;",
+   "description": "User-Agent hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/tools/tool-executor.ts#L511"
+  },
+  {
+   "id": "OHI-strikeagent-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "StrikeAgent",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; strikeagent-atkbrain-flash-triage/1.0)",
+   "description": "User-Agent hard-coded in the source of StrikeAgent",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/Yean-Sec/StrikeAgent_AtkBrain-Flash/blob/e1fbb6219d2fdc6333d476f6a758793661148c52/backend/atkbrain/cluster.py#L807"
+  },
+  {
+   "id": "OHI-t3mp3st-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "T3MP3ST",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; t3mp3st-js/1.0)",
+   "description": "User-Agent hard-coded in the source of T3MP3ST",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/elder-plinius/T3MP3ST/blob/29824d5625ede419ac8cdae418c8f4c72c6270f7/src/arsenal/js-analyze.ts#L49"
+  },
+  {
+   "id": "OHI-t3mp3st-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "T3MP3ST",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; t3mp3st-osint/1.0)",
+   "description": "User-Agent hard-coded in the source of T3MP3ST",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/elder-plinius/T3MP3ST/blob/29824d5625ede419ac8cdae418c8f4c72c6270f7/src/arsenal/social-osint.ts#L34"
+  },
+  {
+   "id": "OHI-vigolium-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Vigolium",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (compatible; vigolium/",
+   "description": "User-Agent hard-coded in the source of Vigolium",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vigolium/vigolium/blob/ab84b9ae9c41be205b2f29cedbb789e09c12ee5e/pkg/httpmsg/useragent.go#L19"
+  },
+  {
+   "id": "OHI-vigolium-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Vigolium",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (vigolium-replay)",
+   "description": "User-Agent hard-coded in the source of Vigolium",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vigolium/vigolium/blob/ab84b9ae9c41be205b2f29cedbb789e09c12ee5e/pkg/replay/send.go#L29"
+  },
+  {
+   "id": "OHI-hermes-agent-11",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 (x11; linux x86_64) hermes-pm/1.0",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/pm/downloader.py#L54"
+  },
+  {
+   "id": "OHI-hermes-agent-12",
+   "source": "decoyntra/harness-mining",
+   "framework": "Hermes Agent",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 hermes-osint",
+   "description": "User-Agent hard-coded in the source of Hermes Agent (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/NousResearch/hermes-agent/blob/28aa96cbb01dc083385e2456eaf538e57df2155c/optional-skills/research/osint-investigation/scripts/fetch_opencorporates.py#L63"
+  },
+  {
+   "id": "OHI-lyrie-8",
+   "source": "decoyntra/harness-mining",
+   "framework": "Lyrie",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "mozilla/5.0 lyrie/1.2 (",
+   "description": "User-Agent hard-coded in the source of Lyrie",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/OTT-Cybersecurity-LLC/lyrie-ai/blob/96048f6727c01760850e5ef5e1526c8cb9061db8/packages/core/src/tools/web/web-fetch.ts#L82"
+  },
+  {
+   "id": "OHI-muteki-7",
+   "source": "decoyntra/harness-mining",
+   "framework": "Muteki",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "muteki/c15",
+   "description": "User-Agent hard-coded in the source of Muteki",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/FishCodeTech/muteki/blob/ed7784da6d9c207156b91e2fbf0ace059f63f1cb/crates/server/src/github_pr.rs#L113"
+  },
+  {
+   "id": "OHI-openclaw-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "OpenClaw",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "openclaw",
+   "description": "User-Agent hard-coded in the source of OpenClaw (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/openclaw/openclaw/blob/18ec61a7fc33a2ddfe798eb21c4922231ab887f8/src/agents/openai-transport-stream.base.test.ts#L204"
+  },
+  {
+   "id": "OHI-openclaw-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "OpenClaw",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "openclaw/",
+   "description": "User-Agent hard-coded in the source of OpenClaw (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/openclaw/openclaw/blob/18ec61a7fc33a2ddfe798eb21c4922231ab887f8/src/infra/telemetry.test.ts#L707"
+  },
+  {
+   "id": "OHI-openclaw-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "OpenClaw",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "openclaw/0.149.0",
+   "description": "User-Agent hard-coded in the source of OpenClaw (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/openclaw/openclaw/blob/18ec61a7fc33a2ddfe798eb21c4922231ab887f8/extensions/codex/src/app-server/shared-client.test.ts#L2349"
+  },
+  {
+   "id": "OHI-openclaw-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "OpenClaw",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "openclaw/2026.3.22",
+   "description": "User-Agent hard-coded in the source of OpenClaw (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/openclaw/openclaw/blob/18ec61a7fc33a2ddfe798eb21c4922231ab887f8/src/agents/provider-attribution.test.ts#L268"
+  },
+  {
+   "id": "OHI-openclaw-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "OpenClaw",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "openclaw/2026.7.9",
+   "description": "User-Agent hard-coded in the source of OpenClaw (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/openclaw/openclaw/blob/18ec61a7fc33a2ddfe798eb21c4922231ab887f8/extensions/xai/tts.test.ts#L290"
+  },
+  {
+   "id": "OHI-openclaw-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "OpenClaw",
+   "tier": "T2",
+   "attribution": "technique",
+   "confidence": 0.7,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "openclaw/2026.9.1",
+   "description": "User-Agent hard-coded in the source of OpenClaw (general-purpose AI agent: identifies the agent, not hostile intent)",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/openclaw/openclaw/blob/18ec61a7fc33a2ddfe798eb21c4922231ab887f8/src/agents/transport-stream-shared.test.ts#L61"
+  },
+  {
+   "id": "OHI-phalanx-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Phalanx",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "phalanx-defense/3.6",
+   "description": "User-Agent hard-coded in the source of Phalanx",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/webxos/phalanx/blob/9b24f0a54c4b858c9a73e11dd2c2d2dcb0b53ec7/phalanx_defense.py#L233"
+  },
+  {
+   "id": "OHI-phalanx-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Phalanx",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "phalanx/3.0",
+   "description": "User-Agent hard-coded in the source of Phalanx",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/webxos/phalanx/blob/9b24f0a54c4b858c9a73e11dd2c2d2dcb0b53ec7/threepointzero/phalanx_engine.py#L425"
+  },
+  {
+   "id": "OHI-phalanx-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Phalanx",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "phalanx/3.2",
+   "description": "User-Agent hard-coded in the source of Phalanx",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/webxos/phalanx/blob/9b24f0a54c4b858c9a73e11dd2c2d2dcb0b53ec7/threepointtwo/phalanx_library.py#L148"
+  },
+  {
+   "id": "OHI-pojun-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Pojun",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "pojun-tls",
+   "description": "User-Agent hard-coded in the source of Pojun",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/chu0119/Pojun/blob/ee85f6ff65c580d1e797d5931fc3411affa51330/tlsmgr/acme.go#L386"
+  },
+  {
+   "id": "OHI-pojun-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Pojun",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "pojun/1.0",
+   "description": "User-Agent hard-coded in the source of Pojun",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/chu0119/Pojun/blob/ee85f6ff65c580d1e797d5931fc3411affa51330/llmquota/adapters_balances.go#L235"
+  },
+  {
+   "id": "OHI-strikeagent-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "StrikeAgent",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "strikeagent_atkbrain-flash",
+   "description": "User-Agent hard-coded in the source of StrikeAgent",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/Yean-Sec/StrikeAgent_AtkBrain-Flash/blob/e1fbb6219d2fdc6333d476f6a758793661148c52/backend/atkbrain/app_version.py#L57"
+  },
+  {
+   "id": "OHI-vigolium-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Vigolium",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "vigolium-recon/1",
+   "description": "User-Agent hard-coded in the source of Vigolium",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vigolium/vigolium/blob/ab84b9ae9c41be205b2f29cedbb789e09c12ee5e/pkg/agent/recon/recon.go#L49"
+  },
+  {
+   "id": "OHI-vigolium-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Vigolium",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "vigolium-scanner/1.0",
+   "description": "User-Agent hard-coded in the source of Vigolium",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vigolium/vigolium/blob/ab84b9ae9c41be205b2f29cedbb789e09c12ee5e/pkg/notify/discord/send.go#L28"
+  },
+  {
+   "id": "OHI-vigolium-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Vigolium",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "vigolium/1.0",
+   "description": "User-Agent hard-coded in the source of Vigolium",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/vigolium/vigolium/blob/ab84b9ae9c41be205b2f29cedbb789e09c12ee5e/pkg/input/formats/curl/parser_flags_test.go#L68"
+  },
+  {
+   "id": "OHI-vulnclaw-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "VulnClaw",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "vulnclaw-http_probe_batch/1.0",
+   "description": "User-Agent hard-coded in the source of VulnClaw",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/Netw0rkNoob/VulnClaw/blob/0b34878f84b089b21fcf85ecd445315f14df0672/vulnclaw/agent/builtin_tools.py#L1866"
+  },
+  {
+   "id": "OHI-vulnclaw-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "VulnClaw",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "vulnclaw-replay/1.0",
+   "description": "User-Agent hard-coded in the source of VulnClaw",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/Netw0rkNoob/VulnClaw/blob/0b34878f84b089b21fcf85ecd445315f14df0672/vulnclaw/report/solve_report.py#L64"
+  },
+  {
+   "id": "OHI-vulnclaw-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "VulnClaw",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "vulnclaw/hackerone_scope",
+   "description": "User-Agent hard-coded in the source of VulnClaw",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/Netw0rkNoob/VulnClaw/blob/0b34878f84b089b21fcf85ecd445315f14df0672/vulnclaw/agent/hackerone_scope.py#L146"
+  },
+  {
+   "id": "OHI-zypheron-1",
+   "source": "decoyntra/harness-mining",
+   "framework": "Zypheron",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "zypheron-api-scanner/1.0",
+   "description": "User-Agent hard-coded in the source of Zypheron",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/KKingZero/Zypheron-CLI/blob/23fbe223c4ea8a01a58b8bdb40baf0f92a5f2e53/zypheron-go/internal/api/discovery.go#L57"
+  },
+  {
+   "id": "OHI-zypheron-2",
+   "source": "decoyntra/harness-mining",
+   "framework": "Zypheron",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "zypheron-cli/",
+   "description": "User-Agent hard-coded in the source of Zypheron",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/KKingZero/Zypheron-CLI/blob/23fbe223c4ea8a01a58b8bdb40baf0f92a5f2e53/zypheron-go/internal/updater/updater.go#L304"
+  },
+  {
+   "id": "OHI-zypheron-3",
+   "source": "decoyntra/harness-mining",
+   "framework": "Zypheron",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "zypheron-cli/1.0",
+   "description": "User-Agent hard-coded in the source of Zypheron",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/KKingZero/Zypheron-CLI/blob/23fbe223c4ea8a01a58b8bdb40baf0f92a5f2e53/zypheron-go/internal/licensing/api_client.go#L505"
+  },
+  {
+   "id": "OHI-zypheron-4",
+   "source": "decoyntra/harness-mining",
+   "framework": "Zypheron",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "zypheron-ratelimit/0.1",
+   "description": "User-Agent hard-coded in the source of Zypheron",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/KKingZero/Zypheron-CLI/blob/23fbe223c4ea8a01a58b8bdb40baf0f92a5f2e53/zypheron-ai/autopent/autopent_engine.py#L647"
+  },
+  {
+   "id": "OHI-zypheron-5",
+   "source": "decoyntra/harness-mining",
+   "framework": "Zypheron",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "zypheron-scanner/0.1",
+   "description": "User-Agent hard-coded in the source of Zypheron",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/KKingZero/Zypheron-CLI/blob/23fbe223c4ea8a01a58b8bdb40baf0f92a5f2e53/zypheron-ai/api_testing/api_scanner.py#L278"
+  },
+  {
+   "id": "OHI-zypheron-6",
+   "source": "decoyntra/harness-mining",
+   "framework": "Zypheron",
+   "tier": "T1",
+   "attribution": "framework",
+   "confidence": 0.9,
+   "kind": "UA",
+   "mitre": [
+    "T1595",
+    "T1592"
+   ],
+   "field": "user_agent",
+   "op": "contains",
+   "nocase": true,
+   "value": "zypheron-security-scanner/1.0",
+   "description": "User-Agent hard-coded in the source of Zypheron",
+   "stage": "fingerprint mined from source code (Offsec Harness Index)",
+   "reference": "https://github.com/KKingZero/Zypheron-CLI/blob/23fbe223c4ea8a01a58b8bdb40baf0f92a5f2e53/zypheron-go/internal/browser/cve_lookup.go#L170"
+  }
+ ]
+}

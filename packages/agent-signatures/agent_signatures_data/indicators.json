@@ -1,17 +1,17 @@
 {
- "generated_at": "2026-12-01T16:13:06+00:00",
+ "generated_at": "2026-12-02T19:53:42+00:00",
  "sources": [
   {
    "name": "threatdefence/agentic-attack-detections",
    "url": "https://github.com/ThreatDefence/agentic-attack-detections",
    "license": "MIT",
-   "commit": "4fe185e671b52d94acdb1007372f72862d1df5c3"
+   "commit": "9c1e78f25bfe4feb66e2d9766c2b84da8cb0a788"
   },
   {
    "name": "raven-gt/ai-agent-attack-signatures",
    "url": "https://github.com/Raven-Gt/ai-agent-attack-signatures",
    "license": "MIT (agpl/ subset excluded)",
-   "commit": "00196c4bb8ad24737e49fb074fe84170ce9721a8"
+   "commit": "d8085eaab4fc1d67c49355b852b62296925f63da"
   }
  ],
  "count": 1808,
@@ -897,8 +897,8 @@
    "source": "Microsoft",
    "source_url": "https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/",
    "reported": "2026-10-21",
-   "review_by": "2027-04-19",
-   "expired": false
+   "review_by": "2026-10-17",
+   "expired": true
   },
   {
    "type": "ipv4",
@@ -910,8 +910,8 @@
    "source": "Microsoft",
    "source_url": "https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/",
    "reported": "2026-10-21",
-   "review_by": "2027-04-19",
-   "expired": false
+   "review_by": "2026-10-17",
+   "expired": true
   },
   {
    "type": "ipv4",
@@ -923,8 +923,8 @@
    "source": "Microsoft",
    "source_url": "https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/",
    "reported": "2026-10-21",
-   "review_by": "2027-04-19",
-   "expired": false
+   "review_by": "2026-10-17",
+   "expired": true
   },
   {
    "type": "ipv4",
@@ -22080,7 +22080,7 @@
   {
    "type": "user_agent",
    "value": "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36",
-   "confidence": "medium",
+   "confidence": "low",
    "framework": "ctf-agent",
    "actor": "CTF Agent operators",
    "context": "User agent of the CTF Agent CTFd client on every request to the CTFd platform (challenge list and solves polled every 5 seconds, challenge details, file downloads, flag submissions, login). A Windows 7 string cut off before (KHTML, like Gecko): no browser sends it. Match the whole value: as a substring it is the start of real Windows 7 browser strings",
