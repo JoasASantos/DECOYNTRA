@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, Index, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Index, Float, LargeBinary, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.sql.expression import false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -604,3 +604,66 @@ class Sensor(Base):
     last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     events_received: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     rejected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class ReportSchedule(Base):
+    """A recurring report: generated on a cadence, stored, and announced through chosen connectors."""
+
+    __tablename__ = "report_schedules"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    cadence: Mapped[str] = mapped_column(String(16), nullable=False)  # weekly | monthly
+    period_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
+    connector_ids_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ReportRun(Base):
+    """A generated report (PDF and its JSON data), kept for download."""
+
+    __tablename__ = "report_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    schedule_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    period_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # ready | failed
+    data_json: Mapped[str] = mapped_column(Text, nullable=False)
+    pdf: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    delivered_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ApprovalPolicy(Base):
+    """How many distinct people must approve a defensive action, by risk level."""
+
+    __tablename__ = "approval_policies"
+
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    required_json: Mapped[str] = mapped_column(Text, nullable=False)  # {"low": 1, "medium": 1, "high": 2, "critical": 2}
+    updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ApprovalVote(Base):
+    """One person's decision on a defensive recommendation. One vote per person per recommendation."""
+
+    __tablename__ = "approval_votes"
+    __table_args__ = (UniqueConstraint("recommendation_id", "user_id", name="uq_vote_per_user"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    recommendation_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    user_email: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)  # approved | rejected
+    comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

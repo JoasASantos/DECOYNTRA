@@ -17,6 +17,7 @@ from app.core.security import decode_access_token, rate_limiter
 from app.db.session import engine, init_db
 from app.services.connector_dispatch import run_outbox_poller
 from app.services.runtime_sync import run_reconciler
+from app.services.report_schedules import run_poller as run_report_poller
 from app.services.aws_honeytokens import run_poller as run_aws_poller
 from app.routers import (
     adaptations,
@@ -33,6 +34,7 @@ from app.routers import (
     honeytokens,
     intel,
     learning,
+    reports,
     sensors,
     inventory,
     metrics,
@@ -66,6 +68,8 @@ async def lifespan(_app: FastAPI):
             tasks.append(asyncio.create_task(run_outbox_poller(engine, settings.connector_outbox_interval_seconds)))
         if settings.runtime_reconcile_interval_seconds > 0:
             tasks.append(asyncio.create_task(run_reconciler(engine, settings.runtime_reconcile_interval_seconds)))
+        if settings.report_schedule_poll_seconds > 0:
+            tasks.append(asyncio.create_task(run_report_poller(engine, settings.report_schedule_poll_seconds)))
         if settings.aws_honeytoken_poll_seconds > 0:
             tasks.append(asyncio.create_task(run_aws_poller(engine, settings.aws_honeytoken_poll_seconds)))
     try:
@@ -174,6 +178,7 @@ for router in (
     inventory.router,
     honeytokens.router,
     learning.router,
+    reports.router,
     sensors.router,
     benchmarks.router,
     morph_router,

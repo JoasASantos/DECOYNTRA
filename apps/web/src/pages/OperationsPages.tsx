@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SensorsCard } from "../components/SensorsCard";
+import { ReportsCenter } from "../components/ReportsCenter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Download, FileJson, Hourglass, Plus, Printer, Search, ShieldAlert, ShieldCheck, Target } from "lucide-react";
 import { apiFetch } from "../lib/api";
@@ -359,6 +360,7 @@ export function ReportsAndSettingsPage({
     const k = metrics?.kpis;
     return (
       <div className="space-y-5">
+        <ReportsCenter />
         <Card className="p-5 print:border-0">
           <CardHeader
             title={`Deception summary for ${user.tenant_name}`}
@@ -366,7 +368,7 @@ export function ReportsAndSettingsPage({
             actions={
               <div className="flex gap-2 print:hidden">
                 <Button size="sm" variant="secondary" onClick={() => window.print()}>
-                  <Printer className="h-3.5 w-3.5" /> Print or save PDF
+                  <Printer className="h-3.5 w-3.5" /> Print this page
                 </Button>
                 <Button
                   size="sm"

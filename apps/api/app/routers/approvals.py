@@ -9,12 +9,61 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.security import Principal, Role, get_current_principal, require_roles
-from app.db.models import DefensiveRecommendation
+from pydantic import BaseModel, Field
+
+from app.db.models import ApprovalPolicy, ApprovalVote, DefensiveRecommendation
 from app.db.session import get_db, set_tenant_rls_context
 from app.schemas.contracts import ApprovalDecisionRequest
 from app.services.audit import record_audit_event
 
 router = APIRouter(prefix="/approvals", tags=["Policy & Approvals"])
+RISKS = ("low", "medium", "high", "critical")
+DEFAULT_REQUIRED = {"low": 1, "medium": 1, "high": 1, "critical": 1}
+
+
+def _required(db: Session, tenant_id: str) -> dict[str, int]:
+    row = db.get(ApprovalPolicy, tenant_id)
+    return {**DEFAULT_REQUIRED, **(json.loads(row.required_json) if row else {})}
+
+
+def _votes(db: Session, tenant_id: str, ids: list[str]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    if ids:
+        for v in db.scalars(select(ApprovalVote).where(ApprovalVote.tenant_id == tenant_id, ApprovalVote.recommendation_id.in_(ids))
+                            .order_by(ApprovalVote.created_at)):
+            out.setdefault(v.recommendation_id, []).append({"user_id": v.user_id, "email": v.user_email, "decision": v.decision,
+                                                            "comment": v.comment, "at": v.created_at.isoformat()})
+    return out
+
+
+class PolicyIn(BaseModel):
+    low: int = Field(default=1, ge=1, le=3)
+    medium: int = Field(default=1, ge=1, le=3)
+    high: int = Field(default=2, ge=1, le=3)
+    critical: int = Field(default=2, ge=1, le=3)
+
+
+@router.get("/policy")
+def get_policy(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    set_tenant_rls_context(db, principal.tenant_id)
+    return {"required": _required(db, principal.tenant_id)}
+
+
+@router.put("/policy")
+def set_policy(payload: PolicyIn, principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)), db: Session = Depends(get_db)):
+    """How many distinct people must approve an action of each risk level (administrators only)."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    row = db.get(ApprovalPolicy, principal.tenant_id)
+    before = _required(db, principal.tenant_id)
+    if row is None:
+        row = ApprovalPolicy(tenant_id=principal.tenant_id, required_json="{}")
+        db.add(row)
+    row.required_json, row.updated_by = json.dumps(payload.model_dump()), principal.user_id
+    record_audit_event(db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value,
+                       action="approval.policy.updated", resource_type="approval_policy", resource_id=principal.tenant_id,
+                       details={"previous": before, "current": payload.model_dump()})
+    db.commit()
+    return {"required": payload.model_dump()}
 
 
 @router.get("")
@@ -26,6 +75,8 @@ def list_approvals(principal: Principal = Depends(get_current_principal), db: Se
         .order_by(desc(DefensiveRecommendation.created_at))
         .limit(100)
     ).all()
+    required = _required(db, principal.tenant_id)
+    votes = _votes(db, principal.tenant_id, [r.id for r in rows])
     return [
         {
             "id": r.id,
@@ -44,6 +95,9 @@ def list_approvals(principal: Principal = Depends(get_current_principal), db: Se
             "policy_reasons": json.loads(r.policy_reasons_json),
             "approval_status": r.approval_status,
             "approved_by": r.approved_by,
+            "required_approvals": required.get(r.risk_level, 1),
+            "approvals": sum(1 for v in votes.get(r.id, []) if v["decision"] == "approved"),
+            "votes": votes.get(r.id, []),
             "expires_at": r.expires_at.isoformat(),
             "created_at": r.created_at.isoformat(),
         }
@@ -70,19 +124,35 @@ def decide_approval(
 
     if rec.policy_status == "blocked" and payload.decision == "approved":
         raise HTTPException(status_code=400, detail="Cannot approve an action blocked by deterministic security policy.")
+    if rec.approval_status in ("approved", "rejected"):
+        raise HTTPException(status_code=409, detail=f"Already {rec.approval_status}.")
+    if db.scalars(select(ApprovalVote).where(ApprovalVote.recommendation_id == rec.id, ApprovalVote.user_id == principal.user_id)).first():
+        raise HTTPException(status_code=409, detail="You already decided on this action; another person must approve it.")
 
-    rec.approval_status = payload.decision
-    rec.approved_by = principal.user_id
+    db.add(ApprovalVote(tenant_id=principal.tenant_id, recommendation_id=rec.id, user_id=principal.user_id,
+                        user_email=principal.email, decision=payload.decision, comment=(payload.comment or "")[:2000]))
+    db.flush()
+    required = _required(db, principal.tenant_id).get(rec.risk_level, 1)
+    approvals = db.scalars(select(ApprovalVote).where(ApprovalVote.recommendation_id == rec.id, ApprovalVote.decision == "approved")).all()
+    if payload.decision == "rejected":
+        rec.approval_status = "rejected"  # one rejection is enough to stop an action
+        rec.approved_by = principal.user_id
+    elif len(approvals) >= required:
+        rec.approval_status = "approved"
+        rec.approved_by = principal.user_id  # who completed the quorum; every vote is in approval_votes
+    else:
+        rec.approval_status = "pending"
 
     record_audit_event(
         db,
         tenant_id=principal.tenant_id,
         actor_id=principal.user_id,
         actor_role=principal.role.value,
-        action=f"approval.{payload.decision}",
+        action=f"approval.vote.{payload.decision}",
         resource_type="defensive_recommendation",
         resource_id=rec.id,
-        details={"action_type": rec.action_type, "comment": payload.comment},
+        details={"action_type": rec.action_type, "comment": payload.comment, "approvals": len(approvals), "required": required},
     )
     db.commit()
-    return {"id": rec.id, "approval_status": rec.approval_status, "approved_by": rec.approved_by}
+    return {"id": rec.id, "approval_status": rec.approval_status, "approved_by": rec.approved_by,
+            "approvals": len(approvals), "required_approvals": required}

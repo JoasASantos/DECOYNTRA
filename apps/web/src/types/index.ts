@@ -343,6 +343,9 @@ export interface DefensiveRecommendation {
   policy_status: string;
   policy_reasons: string[];
   approval_status: string;
+  required_approvals?: number;
+  approvals?: number;
+  votes?: Array<{ user_id: string; email: string; decision: "approved" | "rejected"; comment: string; at: string }>;
   expires_at: string;
   created_at: string;
 }

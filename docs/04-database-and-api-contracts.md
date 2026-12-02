@@ -132,6 +132,17 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - `GET /sentinel/sessions/{id}/timeline` (ordered steps: http, llm, mcp, with tactics, tarpit, canaries, followed links), `GET /intel/ai-lures/summary` (tools called, prompt intents, MCP clients, tools agents declared, recent sessions).
 - `scripts/simulate_agent_attack.py --ai` plays an agent against both lures on local dev.
 
+### Reports (`/api/v1/reports`)
+
+- One data model (`app/services/reports.py`, `exec-1.0`) for the period: headline, severity, attributed tooling, behaviour, highest-risk detections, counter-agent cost, adaptations and autopilot, honeytokens, fabric (lures, coverage, sensors), ATT&CK techniques observed (ID, name, tactic, detections), and mappings to NIST CSF 2.0 categories (DE.CM, DE.AE, ID.RA, RS.AN, RS.MI) and ISO/IEC 27001:2022 Annex A controls (A.5.7, A.8.16, A.5.25, A.5.26, A.8.15), each with the evidence behind it. Mappings support an assessment; they are not an attestation.
+- PDF: the Typst template `app/reports/executive.typ` reads the same JSON (`json("data.json")`), compiled with `typst compile --ignore-system-fonts` (bundled fonts, identical output everywhere). `TYPST_BIN` or `typst` on PATH; the API image installs a pinned Typst (0.14.2). Without Typst only the PDF is unavailable (503).
+- `GET /reports/capabilities`, `GET /reports/executive?days=1..365&format=json|pdf`, `GET /reports/export/{detections|sessions|adaptations|autopilot|honeytokens|sensors}?days=` (CSV; honeytoken secrets are never exported), audited.
+- Schedules (tables `report_schedules`, `report_runs`, RLS, migration 0016): weekly or monthly, covering N days; each run stores the JSON and PDF and posts a summary through chosen message connectors (Slack, Teams, webhook, ...). `GET/POST /reports/schedules`, `DELETE /reports/schedules/{id}`, `POST /reports/schedules/{id}/run`, `GET /reports/runs/{id}/pdf`. A poller runs due schedules (`report_schedule_poll_seconds`, default 300).
+
+### Multi-approver approvals (`/api/v1/approvals`)
+
+- `approval_policies` (per tenant: required approvals by risk level, 1–3; default 1) and `approval_votes` (one vote per person per action, RLS, migration 0016). An action is approved when enough distinct people approved it; one rejection stops it; the same person cannot vote twice; blocked-by-policy actions cannot be approved. `GET/PUT /approvals/policy` (administrators, audited). The queue shows votes and progress ("1 of 2 approvals").
+
 ### Scale: derived columns and SQL aggregation
 
 - At ingest, the fields that measurements and summaries need are copied from the payload into indexed columns of `deception_events` (`ca_engaged`, `ca_delay_ms`, `ca_maze`, `ca_followed`, `ca_canaries`, `canary_reused`, `best_tier`, `ai_kind`, `ai_method`, `ai_label`, `ai_client`, `req_path`, `derived_version`; migration 0015, which also backfills existing rows; local SQLite backfills at startup). Indexes: (tenant, asset, time), (tenant, session, time), (tenant, time), (tenant, ai_kind, ai_label), (tenant, ca_engaged), and alerts (tenant, asset, time).

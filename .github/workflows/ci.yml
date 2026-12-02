@@ -18,6 +18,10 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -e ".[dev]"
+      - name: Install Typst (PDF reports)
+        run: |
+          curl -fsSL https://github.com/typst/typst/releases/download/v0.14.2/typst-x86_64-unknown-linux-musl.tar.xz | tar -xJ -C /tmp
+          sudo mv /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst && typst --version
       - run: python -m pytest -q
 
   # Tenant isolation is enforced by PostgreSQL Row-Level Security; prove it on every change. Migrations run as the

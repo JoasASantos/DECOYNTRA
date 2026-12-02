@@ -49,8 +49,8 @@ exists, UI still a placeholder. **Missing** = not started.
 | 41 | Integration Hub | Built | 15 integrations, outbox with retries, health, catalog | Custom connector SDK docs, read/write permission split |
 | 42 | Sensor & Agent Management | Partial | Sensor health, route reconcile and resync, enrolled sensors with per-sensor signed ingest bound to one tenant, rotation with grace, immediate revocation, shared token off in production | Signed runtime updates, mTLS client certificates issued by the platform |
 | 43 | Multi-Tenant & MSSP | Partial | Tenant isolation (RLS, scoped tokens) | Tenant admin, limits, MSSP console (RLS isolation now verified on PostgreSQL in CI) |
-| 44 | Reporting & Compliance | Partial | Summary report, JSON/print, Wazuh/STIX exports | Report builder, schedules, CSV/PDF, framework mapping |
-| 45 | Governance, Audit & Approval | Partial | Hash-chained audit, approvals with comments, autopilot policy (what may change without approval, admin-only, audited) | Multi-approver |
+| 44 | Reporting & Compliance | Built (v0.1) | Activity report as JSON and PDF (Typst template), CSV per dataset, weekly/monthly schedules with delivery, ATT&CK, NIST CSF 2.0 and ISO 27001 mapping with evidence | Custom report builder, more frameworks (D3FEND, SOC 2) |
+| 45 | Governance, Audit & Approval | Built (v0.1) | Hash-chained audit, approvals with comments, autopilot policy, multi-approver by risk level (distinct people, one rejection stops) | Multi-approval for platform changes (autopilot to auto, model activation) |
 
 ## Suggested next increments (aligned with the five proprietary technologies)
 

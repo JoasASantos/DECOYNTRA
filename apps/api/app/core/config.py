@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     runtime_reconcile_interval_seconds: float = 30.0
     # CloudTrail lookups for provider-native AWS honeytokens (0 disables). LookupEvents is rate limited: keep it slow.
     aws_honeytoken_poll_seconds: float = 300.0
+    report_schedule_poll_seconds: float = 300.0
     connector_max_attempts: int = 6
     connector_retry_base_seconds: float = 30.0
 

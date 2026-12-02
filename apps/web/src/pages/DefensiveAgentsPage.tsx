@@ -5,7 +5,7 @@ import { apiFetch } from "../lib/api";
 import { apiTime, formatDateTime, timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
 import type { DefensiveRecommendation } from "../types";
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Modal, Segmented, Skeleton, Textarea } from "../components/ui/primitives";
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Modal, Segmented, Select, Skeleton, Textarea } from "../components/ui/primitives";
 
 interface CortexAgentsResponse {
   provider_config: { provider: string; model: string; token_budget: number; mode: string; llm_configured: boolean };
@@ -28,6 +28,46 @@ function riskVariant(level: string) {
   return level === "critical" ? "critical" : level === "high" ? "warning" : level === "medium" ? "accent" : "neutral";
 }
 
+const RISKS = ["low", "medium", "high", "critical"] as const;
+
+function ApprovalPolicyButton() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["approval-policy"], queryFn: () => apiFetch<{ required: Record<string, number> }>("/approvals/policy") });
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Record<string, number>>({});
+  const save = useMutation({
+    mutationFn: () => apiFetch("/approvals/policy", { method: "PUT", body: JSON.stringify(draft) }),
+    meta: { errorMessage: "Couldn't save the policy (administrators only)" },
+    onSuccess: () => {
+      toast.success("Approval policy saved");
+      setOpen(false);
+      ["approval-policy", "approvals"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+  const req = q.data?.required;
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => { setDraft(req ?? {}); setOpen(true); }}>
+        Approvers: {req ? RISKS.map((r) => req[r]).join("/") : "…"}
+      </Button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Who must approve"
+        description="Distinct people required before an action of each risk level runs. One rejection stops it."
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>Save policy</Button></>}>
+        <div className="grid grid-cols-2 gap-3">
+          {RISKS.map((r) => (
+            <Field key={r} label={`${r[0].toUpperCase()}${r.slice(1)} risk`}>
+              <Select value={draft[r] ?? 1} onChange={(e) => setDraft({ ...draft, [r]: Number(e.target.value) })}>
+                {[1, 2, 3].map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
+              </Select>
+            </Field>
+          ))}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 function RecommendationCard({ rec }: { rec: DefensiveRecommendation }) {
   const qc = useQueryClient();
   const [pending, setPending] = useState<"approved" | "rejected" | null>(null);
@@ -39,8 +79,11 @@ function RecommendationCard({ rec }: { rec: DefensiveRecommendation }) {
         body: JSON.stringify({ decision, comment: comment.trim() || "Reviewed in the Defensive agents console" }),
       }),
     meta: { errorMessage: "Couldn't record the decision" },
-    onSuccess: (_d, decision) => {
-      toast.success(decision === "approved" ? "Approved" : "Rejected", rec.title);
+    onSuccess: (d, decision) => {
+      const r = d as { approval_status: string; approvals: number; required_approvals: number };
+      if (decision === "approved" && r.approval_status === "pending")
+        toast.success("Approval recorded", `${r.required_approvals - r.approvals} more needed from a different person`);
+      else toast.success(decision === "approved" ? "Approved" : "Rejected", rec.title);
       setPending(null);
       setComment("");
       ["approvals", "command-center"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
@@ -57,12 +100,22 @@ function RecommendationCard({ rec }: { rec: DefensiveRecommendation }) {
               {rec.risk_level} risk
             </Badge>
             <Badge className="font-mono">{rec.action_type}</Badge>
+            {(rec.required_approvals ?? 1) > 1 && (
+              <Badge variant={rec.approval_status === "approved" ? "success" : "accent"}>
+                {rec.approvals ?? 0} of {rec.required_approvals} approvals
+              </Badge>
+            )}
             <span>
               proposed by {rec.agent_name}, {timeAgo(rec.created_at)}
             </span>
           </div>
           <h3 className="mt-2 text-[14.5px] font-semibold">{rec.title}</h3>
           <p className="mt-1 max-w-[80ch] text-[13px] text-[var(--text-muted)]">{rec.rationale}</p>
+          {(rec.votes?.length ?? 0) > 0 && (
+            <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">
+              {rec.votes!.map((v) => `${v.decision === "approved" ? "Approved" : "Rejected"} by ${v.email}`).join(", ")}
+            </p>
+          )}
         </div>
         {rec.approval_status === "pending" && (
           <div className="flex shrink-0 gap-2">
@@ -195,6 +248,8 @@ export function DefensiveAgentsPage() {
           title="Approval queue"
           description="Every proposal shows what it needs, how to undo it, and why policy allowed it."
           actions={
+            <div className="flex flex-wrap items-center gap-2">
+            <ApprovalPolicyButton />
             <Segmented
               label="Approval queue"
               value={queue}
@@ -205,6 +260,7 @@ export function DefensiveAgentsPage() {
                 { value: "rejected", label: "Rejected", count: counts.rejected },
               ]}
             />
+            </div>
           }
         />
         {approvalsQ.error ? (
