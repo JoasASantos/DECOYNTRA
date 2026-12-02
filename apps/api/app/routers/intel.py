@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import timezone
 from typing import Any, Literal
 
-from agent_signatures import RequestContext, attribute, default_catalog, load_indicators
+from agent_signatures import RequestContext, attribute, default_catalog, load_harnesses, load_indicators
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import case, desc, func, select
@@ -40,6 +40,15 @@ class IndicatorImportRequest(BaseModel):
 @router.get("/agent-signatures/stats")
 def signature_stats(principal: Principal = Depends(get_current_principal)):
     return default_catalog().stats()
+
+
+@router.get("/harnesses")
+def harness_coverage(principal: Principal = Depends(get_current_principal)):
+    """The Offsec Harness Index (offsecharnesses.ai) and how many catalog fingerprints cover each harness."""
+    data = load_harnesses()
+    rows = data.get("harnesses", [])
+    return {**data, "total": len(rows), "covered": sum(1 for h in rows if h.get("signatures")),
+            "seen_in_attacks": sum(1 for h in rows if h.get("evidence") in ("confirmed", "observed"))}
 
 
 @router.get("/agent-signatures")

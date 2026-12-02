@@ -424,7 +424,7 @@ export interface SignatureStats {
   by_field: Record<string, number>;
   frameworks: number;
   top_frameworks: Array<{ framework: string; signatures: number }>;
-  sources: Array<{ name: string; url: string; license: string; commit: string }>;
+  sources: Array<{ name: string; url: string; license: string; commit?: string }>;
   generated_at: string | null;
 }
 

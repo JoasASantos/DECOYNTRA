@@ -20,8 +20,11 @@ def test_catalog_loads_with_provenance_and_no_agpl_rules():
     stats = cat.stats()
     assert stats["total"] > 500
     assert stats["by_tier"]["T1"] > 100
-    assert {s["license"].split()[0] for s in stats["sources"]} == {"MIT"}
-    assert all("agpl" not in s.reference.lower() for s in cat.signatures)
+    imported = [s for s in stats["sources"] if s["name"] != "decoyntra/harness-mining"]
+    assert {s["license"].split()[0] for s in imported} == {"MIT"}  # upstream rule sets: MIT only, never the AGPL subset
+    assert all("agpl" not in s.reference.lower() for s in cat.signatures if s.source != "decoyntra/harness-mining")
+    # Mined fingerprints copy no rule text: each is a short literal linked to the file and commit it came from.
+    assert all(len(s.value) <= 200 and "/blob/" in s.reference for s in cat.signatures if s.source == "decoyntra/harness-mining")
 
 
 def test_benign_traffic_has_no_attribution_grade_hits():
@@ -98,3 +101,22 @@ def test_sentinel_keeps_honeytoken_rule_and_enriches_with_lower_tier_hits():
         agent_verdict=verdict.to_dict())
     assert finding.rule_id == "SENTINEL-001"
     assert any(t2.id in fact for fact in finding.observed_facts)
+
+
+def test_catalog_includes_fingerprints_mined_from_harness_source():
+    from agent_signatures import default_catalog, load_harnesses
+
+    catalog = default_catalog()
+    mined = [s for s in catalog.signatures if s.source == "decoyntra/harness-mining"]
+    assert len(mined) >= 50 and any(s.tier == "T1" for s in mined)
+    assert all(s.reference.startswith("https://github.com/") and "/blob/" in s.reference for s in mined)
+    hits = catalog.match(RequestContext(headers={"User-Agent": "zypheron-cli/1.0.2"}))
+    assert attribute(hits).attributed_framework == "Zypheron"
+    # General-purpose assistants are identified, never attributed as an attack framework.
+    assert all(s.tier != "T1" for s in mined if s.framework in {"OpenClaw", "Hermes Agent", "oh-my-claudecode"})
+    for ua in ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+               "curl/8.4.0", "python-requests/2.32.3", "Go-http-client/1.1"):
+        assert not [h for h in catalog.match(RequestContext(headers={"User-Agent": ua})) if h.tier == "T1"], ua
+    index = load_harnesses()
+    assert len(index["harnesses"]) >= 150
+    assert sum(1 for h in index["harnesses"] if h["signatures"]) >= 70

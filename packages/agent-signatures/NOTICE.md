@@ -46,3 +46,15 @@ Copyright (c) 2026 ai-agent-attack-signatures contributors
 
 (Full MIT permission text identical to the notice above.)
 ```
+
+## Offsec Harness Index (offsecharnesses.ai) and harness source code
+
+<https://offsecharnesses.ai> — `scripts/mine_harness_signatures.py` reads the index's public `data.json` (harness name,
+repository, evidence of use in attacks, use tags, actors) into `harnesses.json`, which records how many catalog
+fingerprints cover each harness.
+
+For harnesses the catalog did not cover, `harness_signatures.json` holds fingerprints mined from each harness's own
+public source code: User-Agent literals and custom request header names that carry the tool's name. No upstream rule
+text is copied; each entry is a short factual literal with a link to the exact file, line and commit it came from.
+Repositories were read as data only (shallow clones, nothing executed). General-purpose assistants listed in the
+index (OpenClaw, Hermes Agent, oh-my-claudecode) are kept at T2: they identify the agent, not hostile intent.

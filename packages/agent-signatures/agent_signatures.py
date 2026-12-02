@@ -146,8 +146,16 @@ class SignatureCatalog:
     # ---------------------------------------------------------------- loading
     @classmethod
     def from_file(cls, path: str | Path | None = None) -> "SignatureCatalog":
-        target = Path(path or os.getenv("AGENT_SIGNATURES_PATH") or DATA_DIR / "signatures.json")
+        explicit = path or os.getenv("AGENT_SIGNATURES_PATH")
+        target = Path(explicit or DATA_DIR / "signatures.json")
         raw = json.loads(target.read_text(encoding="utf-8"))
+        # The default catalog also carries fingerprints mined from harness source code (scripts/mine_harness_signatures.py).
+        mined = DATA_DIR / "harness_signatures.json"
+        if not explicit and mined.exists():
+            extra = json.loads(mined.read_text(encoding="utf-8"))
+            known = {s["id"] for s in raw["signatures"]}
+            raw = {**raw, "signatures": raw["signatures"] + [s for s in extra["signatures"] if s["id"] not in known],
+                   "sources": raw.get("sources", []) + extra.get("sources", [])}
         sigs = [
             Signature(
                 id=s["id"], source=s["source"], framework=s["framework"], tier=s["tier"],
@@ -298,6 +306,12 @@ def attribute(hits: list[SignatureHit]) -> AgentAttribution:
 @lru_cache(maxsize=1)
 def default_catalog() -> SignatureCatalog:
     return SignatureCatalog.from_file()
+
+
+def load_harnesses(path: str | Path | None = None) -> dict[str, Any]:
+    """The Offsec Harness Index (offsecharnesses.ai) with catalog coverage per harness."""
+    target = Path(path or DATA_DIR / "harnesses.json")
+    return json.loads(target.read_text(encoding="utf-8")) if target.exists() else {"harnesses": []}
 
 
 def load_indicators(path: str | Path | None = None, include_expired: bool = False) -> list[dict[str, Any]]:
