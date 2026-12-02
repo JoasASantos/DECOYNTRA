@@ -13,7 +13,7 @@ const DATASETS: Array<[string, string]> = [["detections", "Detections"], ["sessi
   ["autopilot", "Autopilot"], ["honeytokens", "Honeytokens"], ["sensors", "Sensors"]];
 const MESSAGE_TYPES = new Set(["slack", "teams", "webhook", "pagerduty", "jira", "elastic", "splunk_hec", "microsoft_sentinel"]);
 
-async function download(path: string, fallbackName: string) {
+export async function download(path: string, fallbackName: string) {
   const resp = await fetch(`/api/v1${path}`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
   if (!resp.ok) {
     const detail = await resp.json().catch(() => ({ detail: `HTTP ${resp.status}` }));

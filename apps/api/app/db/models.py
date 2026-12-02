@@ -73,9 +73,60 @@ class DeceptionCampaign(Base):
     status: Mapped[str] = mapped_column(String(32), default="active", nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     effectiveness_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    # Campaign manager (0019): goals, scope, period, success criteria and the frozen final report.
+    goals_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    scope_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}", nullable=False)
+    success_criteria_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    owner: Mapped[str] = mapped_column(String(120), default="", server_default="", nullable=False)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    launched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paused_asset_ids_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]", nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    closing_note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    final_report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DeceptionTemplateRecord(Base):
+    """A tenant's custom deception template. Content lives in versions; lures pin the version they were made from."""
+
+    __tablename__ = "deception_templates"
+    __table_args__ = (UniqueConstraint("tenant_id", "template_key", name="uq_template_tenant_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    template_key: Mapped[str] = mapped_column(String(100), nullable=False)  # what lures reference as template_id
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="draft", nullable=False)  # draft | published | archived
+    published_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    based_on: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DeceptionTemplateVersion(Base):
+    __tablename__ = "deception_template_versions"
+    __table_args__ = (UniqueConstraint("template_id", "version", name="uq_template_version"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    template_id: Mapped[str] = mapped_column(String(36), ForeignKey("deception_templates.id", ondelete="CASCADE"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    state: Mapped[str] = mapped_column(String(16), default="draft", nullable=False)  # draft | published | superseded
+    manifest_json: Mapped[str] = mapped_column(Text, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    test_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # last test result, bound to sha256
+    change_note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class DeceptionAsset(Base):

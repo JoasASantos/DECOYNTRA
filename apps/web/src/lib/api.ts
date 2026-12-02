@@ -23,6 +23,11 @@ export class ApiError extends Error {
 /** FastAPI returns a string for HTTPException and a list of field errors for 422 validation failures. */
 function formatDetail(detail: unknown): string {
   if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && "message" in detail) {
+    const d = detail as { message: string; errors?: string[] };
+    const extra = (d.errors ?? []).filter((e) => e !== d.message);
+    return extra.length ? `${d.message} ${extra.join(" ")}` : d.message;
+  }
   if (Array.isArray(detail)) {
     return detail
       .map((d: { loc?: unknown[]; msg?: string }) => {

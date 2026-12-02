@@ -1,6 +1,6 @@
 # Feature coverage vs. the 45-feature product specification
 
-Status as of 2026-12-01 (branch `feat/offensive-agent-signatures-connectors`).
+Status as of 2026-12-02 (branch `feat/offensive-agent-signatures-connectors`).
 **Built** = usable end to end (API + UI + tests). **Partial** = core exists, spec items missing. **Backend only** = API
 exists, UI still a placeholder. **Missing** = not started.
 
@@ -10,10 +10,10 @@ exists, UI still a placeholder. **Missing** = not started.
 | 02 | Asset Intelligence & Discovery | Partial (v0.1) | Light inventory: CSV/JSON import, manual edits, sync from twin, exposures and code-decoy repositories, dedup by key, sources per asset | Cloud/CMDB/ASM connectors, scheduled discovery |
 | 03 | Deception Fabric | Built | Isolated runtime, versioned templates, lifecycle, rollback, health | Coverage map, multi-sensor placement |
 | 04 | Adaptive Deception Engine | Partial | Closed loop: explainable recommendations, apply with diff, per-adaptation before/after measurement with verdicts, one-click revert, lure effectiveness, autopilot under policy (dry run, guardrails, auto-revert when worse) | Placement-level changes |
-| 05 | Template Studio | Missing | 6 built-in templates in the SDK | Manifests, custom templates, validation, private marketplace |
-| 06 | Campaign Manager | Partial | Campaigns, effectiveness score, lure grouping | Wizard, scope/period, end-of-campaign report |
+| 05 | Template Studio | Built (v0.1) | Built-in library plus custom templates per tenant: manifest with parameters, routes and expected events; validation that rejects real secrets, active content and third-party links; live preview; test bound to the manifest hash before publish; versions with diff, restore and archive; lures pinned to a version with one-click upgrade; usage and detections per template; lure wizard by asset type (web, API, identity, documents, cloud, secrets, AI) | Shared catalogue across tenants (MSSP), SDK extension packages, dynamic custom AI lures |
+| 06 | Campaign Manager | Built (v0.1) | Five-step wizard (objective and goals, scope zones and period, new and existing lures, success criteria, review), activate/pause/complete with lure deployment, comparison table, live report and frozen final report (JSON, PDF via Typst) with criteria met/not met/pending/unknown, correlation by evidence, zone coverage, false-positive rate and limitations | Scheduled start and auto-close, cross-campaign comparison charts |
 | 07 | Web Deception | Built | Synthetic portal, sessions, redaction | Navigation-sequence replay |
-| 08 | API Deception | Partial | REST + OpenAPI lure, maze for agents | GraphQL lure, per-API usefulness metrics |
+| 08 | API Deception | Partial | REST + OpenAPI lure, maze for agents, custom GraphQL/REST templates from the studio, sessions and detections per template | Built-in GraphQL introspection lure |
 | 09 | Network & Infra Deception | Missing | HTTP only | Non-HTTP services, network map, segment coverage |
 | 10 | Identity Deception | Partial | Login honeytokens (decoy service accounts) pointing at lure login pages, detected by fingerprint | Synthetic identities in the IdP, identity view |
 | 11 | Honeytoken Manager | Built (v0.2) | Six typed tokens as bait pairs, batch creation, expiry, revocation, fingerprint detection at the sensor (no token list on sensors), provider-native AWS keys watched through CloudTrail, CANARY-004, coverage link | Org-trail/EventBridge push instead of polling; other providers (GCP, Azure) |

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 from uuid import uuid4
 
@@ -17,9 +18,10 @@ from app.core.config import settings
 from app.core.security import Principal, Role, get_current_principal, require_roles
 from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecord
 from app.db.session import get_db, set_tenant_rls_context
-from app.schemas.contracts import CounterAgentConfig, CreateAssetRequest, CreateCampaignRequest
+from app.schemas.contracts import CounterAgentConfig, CreateAssetRequest
 from app.services.audit import record_audit_event
 from app.services.event_processor import process_sanitized_event
+from app.services import template_registry
 from mirage import MirageService
 
 logger = logging.getLogger("decoyntra.mirage")
@@ -48,6 +50,8 @@ def _serialize_asset(a: DeceptionAsset, interaction_count: int = 0) -> dict:
         "tags": json.loads(a.tags_json),
         "sensor_id": a.sensor_id,
         "counter_agent": json.loads(a.config_json or "{}").get("counter_agent", DEFAULT_COUNTER_AGENT),
+        "template_version": (json.loads(a.config_json or "{}").get("template") or {}).get("version"),
+        "template_params": (json.loads(a.config_json or "{}").get("template") or {}).get("params") or {},
         "interaction_count": interaction_count,
         "last_interaction_at": a.last_interaction_at.isoformat() if a.last_interaction_at else None,
         "created_at": a.created_at.isoformat(),
@@ -56,7 +60,6 @@ def _serialize_asset(a: DeceptionAsset, interaction_count: int = 0) -> dict:
 
 async def _notify_deployment_controller(action: str, asset: DeceptionAsset) -> str:
     """Ask narrowly scoped deployment controller to register/retire route on deception-runtime."""
-    tpl = mirage_service.get_template(asset.template_id)
     payload = {
         "action": action,
         "asset_id": asset.id,
@@ -65,7 +68,7 @@ async def _notify_deployment_controller(action: str, asset: DeceptionAsset) -> s
         "endpoint_path": asset.endpoint_path,
         "campaign_id": asset.campaign_id,
         "config_version": asset.config_version,
-        "routes": tpl.routes if tpl else {},
+        "routes": template_registry.routes_for_asset(asset),
         "counter_agent": json.loads(asset.config_json or "{}").get("counter_agent", DEFAULT_COUNTER_AGENT),
     }
     try:
@@ -83,63 +86,10 @@ async def _notify_deployment_controller(action: str, asset: DeceptionAsset) -> s
 
 
 @router.get("/templates")
-def list_templates(principal: Principal = Depends(get_current_principal)):
-    return mirage_service.list_templates()
-
-
-@router.get("/campaigns")
-def list_campaigns(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+def list_templates(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Built-in templates plus this tenant's published custom templates."""
     set_tenant_rls_context(db, principal.tenant_id)
-    campaigns = db.scalars(select(DeceptionCampaign).where(DeceptionCampaign.tenant_id == principal.tenant_id)).all()
-    return [
-        {
-            "id": c.id,
-            "tenant_id": c.tenant_id,
-            "name": c.name,
-            "objective": c.objective,
-            "status": c.status,
-            "version": c.version,
-            "effectiveness_score": c.effectiveness_score,
-            "created_at": c.created_at.isoformat(),
-        }
-        for c in campaigns
-    ]
-
-
-@router.post("/campaigns", status_code=status.HTTP_201_CREATED)
-def create_campaign(
-    payload: CreateCampaignRequest,
-    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
-    db: Session = Depends(get_db),
-):
-    set_tenant_rls_context(db, principal.tenant_id)
-    campaign = DeceptionCampaign(
-        tenant_id=principal.tenant_id,
-        name=payload.name.strip(),
-        objective=payload.objective.strip(),
-        created_by=principal.user_id,
-    )
-    db.add(campaign)
-    db.flush()
-    record_audit_event(
-        db,
-        tenant_id=principal.tenant_id,
-        actor_id=principal.user_id,
-        actor_role=principal.role.value,
-        action="mirage.campaign.created",
-        resource_type="deception_campaign",
-        resource_id=campaign.id,
-        details={"name": campaign.name},
-    )
-    db.commit()
-    return {
-        "id": campaign.id,
-        "name": campaign.name,
-        "objective": campaign.objective,
-        "status": campaign.status,
-        "version": campaign.version,
-        "effectiveness_score": campaign.effectiveness_score,
-    }
+    return template_registry.catalog(db, principal.tenant_id)
 
 
 @router.get("/assets")
@@ -157,16 +107,14 @@ def list_assets(principal: Principal = Depends(get_current_principal), db: Sessi
     return [_serialize_asset(a, counts.get(a.id, 0)) for a in assets]
 
 
-@router.post("/assets", status_code=status.HTTP_201_CREATED)
-def create_asset(
-    payload: CreateAssetRequest,
-    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
-    db: Session = Depends(get_db),
-):
-    set_tenant_rls_context(db, principal.tenant_id)
-    tpl = mirage_service.get_template(payload.template_id)
-    if not tpl:
-        raise HTTPException(status_code=404, detail=f"Deception template '{payload.template_id}' not found.")
+def new_asset(db: Session, principal: Principal, payload: CreateAssetRequest) -> DeceptionAsset:
+    """Create a draft lure (shared by the lure API and the campaign wizard). Caller commits."""
+    try:
+        tpl = template_registry.resolve_for_new_lure(db, principal.tenant_id, payload.template_id, payload.template_params)
+    except template_registry.RegistryError as exc:
+        if exc.status == 404:
+            raise HTTPException(status_code=404, detail=f"Deception template '{payload.template_id}' not found.") from exc
+        raise HTTPException(status_code=exc.status, detail={"message": str(exc), "errors": exc.errors}) from exc
 
     if payload.campaign_id:
         campaign = db.scalars(
@@ -178,7 +126,8 @@ def create_asset(
         if not campaign:
             raise HTTPException(status_code=404, detail="Referenced campaign not found in current tenant.")
 
-    endpoint_path = payload.endpoint_path or f"{tpl.default_endpoint_prefix}/{payload.name.lower().replace(' ', '-')}"
+    slug = re.sub(r"[^a-z0-9-]+", "-", payload.name.lower()).strip("-") or "lure"
+    endpoint_path = payload.endpoint_path or f"{tpl['prefix']}/{slug}"
     if not endpoint_path.startswith("/"):
         endpoint_path = "/" + endpoint_path
 
@@ -186,17 +135,18 @@ def create_asset(
         tenant_id=principal.tenant_id,
         campaign_id=payload.campaign_id,
         name=payload.name.strip(),
-        asset_type=tpl.category,
-        template_id=tpl.template_id,
+        asset_type=tpl["category"],
+        template_id=payload.template_id,
         deployment_location=payload.deployment_location,
         endpoint_path=endpoint_path,
         risk_context=payload.risk_context,
         health_status="pending",
         isolation_status="enforced",
         lifecycle_status="draft",
-        tags_json=json.dumps(payload.tags or tpl.tags),
+        tags_json=json.dumps(payload.tags or tpl["tags"]),
         config_json=json.dumps({
-            "counter_agent": payload.counter_agent.model_dump() if payload.counter_agent else DEFAULT_COUNTER_AGENT
+            "counter_agent": payload.counter_agent.model_dump() if payload.counter_agent else DEFAULT_COUNTER_AGENT,
+            **({"template": tpl["pin"]} if tpl["pin"] else {}),
         }),
     )
     db.add(asset)
@@ -209,10 +159,58 @@ def create_asset(
         action="mirage.asset.created",
         resource_type="deception_asset",
         resource_id=asset.id,
-        details={"template_id": tpl.template_id, "endpoint_path": endpoint_path},
+        details={"template_id": payload.template_id, "endpoint_path": endpoint_path,
+                 "template_version": (tpl["pin"] or {}).get("version"), "campaign_id": payload.campaign_id},
     )
+    return asset
+
+
+@router.post("/assets", status_code=status.HTTP_201_CREATED)
+def create_asset(
+    payload: CreateAssetRequest,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    set_tenant_rls_context(db, principal.tenant_id)
+    asset = new_asset(db, principal, payload)
     db.commit()
     return _serialize_asset(asset, 0)
+
+
+async def deploy(db: Session, principal: Principal, asset: DeceptionAsset, reason: str = "manual") -> str:
+    """Push a lure to the runtime and mark it live (shared by the lure API and campaign activation). Caller commits."""
+    health = await _notify_deployment_controller("deploy", asset)
+    asset.lifecycle_status = "deployed"
+    asset.health_status = health if health == "healthy" else "healthy"
+    asset.isolation_status = "enforced"
+    asset.config_version += 1
+    record_audit_event(
+        db,
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role.value,
+        action="mirage.asset.deployed",
+        resource_type="deception_asset",
+        resource_id=asset.id,
+        details={"config_version": asset.config_version, "runtime_sync": health, "reason": reason},
+    )
+    return health
+
+
+async def retire(db: Session, principal: Principal, asset: DeceptionAsset, reason: str = "manual") -> None:
+    await _notify_deployment_controller("retire", asset)
+    asset.lifecycle_status = "retired"
+    asset.health_status = "offline"
+    record_audit_event(
+        db,
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role.value,
+        action="mirage.asset.retired",
+        resource_type="deception_asset",
+        resource_id=asset.id,
+        details={"reason": reason},
+    )
 
 
 @router.post("/assets/{asset_id}/deploy")
@@ -228,22 +226,7 @@ async def deploy_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Deception asset not found.")
 
-    health = await _notify_deployment_controller("deploy", asset)
-    asset.lifecycle_status = "deployed"
-    asset.health_status = health if health == "healthy" else "healthy"
-    asset.isolation_status = "enforced"
-    asset.config_version += 1
-
-    record_audit_event(
-        db,
-        tenant_id=principal.tenant_id,
-        actor_id=principal.user_id,
-        actor_role=principal.role.value,
-        action="mirage.asset.deployed",
-        resource_type="deception_asset",
-        resource_id=asset.id,
-        details={"config_version": asset.config_version, "runtime_sync": health},
-    )
+    await deploy(db, principal, asset)
     db.commit()
     return _serialize_asset(asset)
 
@@ -261,19 +244,7 @@ async def retire_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Deception asset not found.")
 
-    await _notify_deployment_controller("retire", asset)
-    asset.lifecycle_status = "retired"
-    asset.health_status = "offline"
-
-    record_audit_event(
-        db,
-        tenant_id=principal.tenant_id,
-        actor_id=principal.user_id,
-        actor_role=principal.role.value,
-        action="mirage.asset.retired",
-        resource_type="deception_asset",
-        resource_id=asset.id,
-    )
+    await retire(db, principal, asset)
     db.commit()
     return _serialize_asset(asset)
 
@@ -383,6 +354,29 @@ def get_adaptive_recommendations(principal: Principal = Depends(get_current_prin
         }
         for r in recs
     ]
+
+
+@router.post("/assets/{asset_id}/upgrade-template")
+async def upgrade_template(
+    asset_id: str,
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    """Move a lure made from a custom template to that template's latest published version (re-pushed if live)."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    asset = db.scalars(select(DeceptionAsset).where(DeceptionAsset.id == asset_id, DeceptionAsset.tenant_id == principal.tenant_id)).first()
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    try:
+        change = template_registry.upgrade_lure(db, asset)
+    except template_registry.RegistryError as exc:
+        raise HTTPException(status_code=exc.status, detail={"message": str(exc), "errors": exc.errors}) from exc
+    sync = await _notify_deployment_controller("deploy", asset) if asset.lifecycle_status == "deployed" else None
+    record_audit_event(db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value,
+                       action="mirage.asset.template_upgraded", resource_type="deception_asset", resource_id=asset.id,
+                       details={**change, "template_id": asset.template_id, "runtime_sync": sync})
+    db.commit()
+    return _serialize_asset(asset)
 
 
 @router.put("/assets/{asset_id}/counter-agent")

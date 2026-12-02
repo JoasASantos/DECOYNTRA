@@ -26,6 +26,7 @@ from app.routers import (
     auth,
     autopilot,
     benchmarks,
+    campaigns,
     change_requests,
     code_deception,
     connectors,
@@ -42,6 +43,7 @@ from app.routers import (
     mirage,
     sentinel,
     taxii,
+    templates,
     tenants,
 )
 from app.routers.phase2 import atlas_router, hunt_router, morph_router, proof_router, research_router, twin_router, zero_router
@@ -183,6 +185,8 @@ for router in (
     sensors.router,
     benchmarks.router,
     change_requests.router,
+    campaigns.router,
+    templates.router,
     morph_router,
     twin_router,
     atlas_router,

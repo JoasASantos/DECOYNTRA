@@ -39,6 +39,7 @@ class CreateAssetRequest(BaseModel):
     risk_context: str = "Internal perimeter lure"
     tags: list[str] = Field(default_factory=list)
     counter_agent: "CounterAgentConfig | None" = None
+    template_params: dict[str, str] | None = None  # custom templates only
 
 
 class CounterAgentConfig(BaseModel):

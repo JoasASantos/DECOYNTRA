@@ -141,7 +141,7 @@ def list_routes(x_controller_token: str | None = Header(default=None)):
     """What this sensor serves, so the control plane can re-push lures after a restart or a missed update."""
     _verify_controller(x_controller_token)
     return [{"asset_id": r.asset_id, "tenant_id": r.tenant_id, "endpoint_path": r.endpoint_path,
-             "digest": route_digest(r.template_id, r.endpoint_path, r.counter_agent)}
+             "digest": route_digest(r.template_id, r.endpoint_path, r.counter_agent, r.routes)}
             for r in registry.assets_by_prefix.values()]
 
 
@@ -198,7 +198,23 @@ def _match_agent_signatures(request: Request, raw_body: bytes) -> list[str]:
         return []
 
 
-def _classify_interaction(subpath: str, method: str) -> tuple[EventCategory, Severity]:
+# Severity a route's declared event raises (custom templates declare one per route).
+DECLARED_SEVERITY = {
+    "reconnaissance": Severity.LOW, "discovery": Severity.MEDIUM, "api_enumeration": Severity.MEDIUM,
+    "credential_access": Severity.HIGH, "exploit_attempt": Severity.HIGH, "honeytoken_trigger": Severity.CRITICAL,
+}
+_SEVERITY_ORDER = [Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL]
+
+
+def _classify_interaction(subpath: str, method: str, route_spec: dict | None = None) -> tuple[EventCategory, Severity]:
+    category, severity = _classify_by_path(subpath, method)
+    declared = (route_spec or {}).get("event")
+    if declared in DECLARED_SEVERITY and _SEVERITY_ORDER.index(DECLARED_SEVERITY[declared]) >= _SEVERITY_ORDER.index(severity):
+        return EventCategory(declared), DECLARED_SEVERITY[declared]
+    return category, severity
+
+
+def _classify_by_path(subpath: str, method: str) -> tuple[EventCategory, Severity]:
     if "/latest/meta-data" in subpath or "/.env" in subpath:
         return EventCategory.HONEYTOKEN_TRIGGER, Severity.CRITICAL
     if method == "POST" and "login" in subpath:
@@ -225,7 +241,7 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
     ]
     headers_redacted = redact_mapping(dict(request.headers))
     session_id = request.headers.get("x-decoy-session") or f"sess-{request.client.host if request.client else 'unknown'}"
-    category, severity = _classify_interaction(subpath, method)
+    category, severity = _classify_interaction(subpath, method, matched.routes.get(subpath))
     signature_hits = _match_agent_signatures(request, raw_body_bytes)
     best_tier = None
     if signature_hits:

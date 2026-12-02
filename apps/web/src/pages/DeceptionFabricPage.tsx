@@ -1,6 +1,8 @@
 import { CoverageView } from "./CoverageView";
 import { HoneytokensView } from "./HoneytokensView";
 import { SensorSync } from "../components/SensorSync";
+import { TemplateStudio } from "../components/deception/TemplateStudio";
+import { ASSET_TYPES, assetTypeOf } from "../components/deception/templateMeta";
 import type { NavRoute } from "../routes";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -158,13 +160,20 @@ function NewLureDrawer({
   initialTemplate?: string;
 }) {
   const qc = useQueryClient();
+  const initial = templates.find((t) => t.template_id === initialTemplate);
+  const [step, setStep] = useState<1 | 2 | 3>(initial ? 3 : 1);
+  const [assetType, setAssetType] = useState(initial ? (initial.asset_type ?? assetTypeOf(initial.category)) : "");
   const [templateId, setTemplateId] = useState(initialTemplate ?? "");
   const [name, setName] = useState("");
   const [campaignId, setCampaignId] = useState("");
+  const [zone, setZone] = useState("");
   const [riskContext, setRiskContext] = useState("");
+  const [params, setParams] = useState<Record<string, string>>({});
   const [deployNow, setDeployNow] = useState(true);
   const [engageAgents, setEngageAgents] = useState(true);
-  const selected = templates.find((t) => t.template_id === (templateId || templates[0]?.template_id));
+  const selected = templates.find((t) => t.template_id === templateId);
+  const typeOf = (t: DeceptionTemplate) => t.asset_type ?? assetTypeOf(t.category);
+  const ofType = templates.filter((t) => typeOf(t) === assetType);
 
   const create = useMutation({
     mutationFn: async () => {
@@ -174,8 +183,10 @@ function NewLureDrawer({
           name: name || selected?.name,
           template_id: selected?.template_id,
           campaign_id: campaignId || null,
+          deployment_location: zone.trim() || undefined,
           risk_context: riskContext || "Internal perimeter lure",
           counter_agent: { ...DEFAULT_CA, mode: engageAgents ? "engage" : "observe" },
+          template_params: selected?.parameters?.length ? params : undefined,
         }),
       });
       if (deployNow) await apiFetch(`/mirage/assets/${asset.id}/deploy`, { method: "POST" });
@@ -185,12 +196,12 @@ function NewLureDrawer({
     onSuccess: (asset) => {
       toast.success(deployNow ? `Deployed ${asset.name}` : `Created ${asset.name} as a draft`);
       INVALIDATE.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["studio-templates"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
-      setName("");
-      setRiskContext("");
     },
   });
 
+  const steps = ["Type", "Template", "Details"];
   return (
     <Drawer
       open={open}
@@ -200,82 +211,168 @@ function NewLureDrawer({
       width="max-w-lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={() => create.mutate()} disabled={create.isPending || !selected}>
-            {create.isPending ? "Creating…" : deployNow ? "Create and deploy" : "Create draft"}
-          </Button>
+          {step > 1 ? (
+            <Button variant="secondary" onClick={() => setStep((s) => (s - 1) as 1 | 2)}>
+              Back
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+          )}
+          {step < 3 ? (
+            <Button onClick={() => setStep((s) => (s + 1) as 2 | 3)} disabled={(step === 1 && !assetType) || (step === 2 && !selected)}>
+              Next
+            </Button>
+          ) : (
+            <Button onClick={() => create.mutate()} disabled={create.isPending || !selected}>
+              {create.isPending ? "Creating…" : deployNow ? "Create and deploy" : "Create draft"}
+            </Button>
+          )}
         </>
       }
     >
-      <div className="space-y-5">
-        <div>
-          <div className="mb-2 text-[13px] font-medium">Template</div>
-          <div className="grid gap-2" role="radiogroup" aria-label="Template">
-            {templates.map((t) => {
-              const active = selected?.template_id === t.template_id;
-              return (
-                <button
-                  key={t.template_id}
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setTemplateId(t.template_id)}
-                  className={cn(
-                    "cursor-pointer rounded-[var(--radius-inner)] border p-3 text-left transition-colors",
-                    active
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                      : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13.5px] font-medium">{t.name}</span>
-                    <Badge>{t.category}</Badge>
-                  </div>
-                  <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">{t.description}</p>
-                  {t.mitre_lures.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {t.mitre_lures.slice(0, 5).map((m) => (
-                        <span key={m} className="font-mono text-[11px] text-[var(--text-muted)]">
-                          {m}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+      <ol className="mb-5 flex items-center gap-2 text-[12.5px]" aria-label="Steps">
+        {steps.map((label, i) => (
+          <li key={label} className="flex items-center gap-2">
+            <span
+              className={cn(
+                "flex h-5 w-5 items-center justify-center rounded-full border text-[11px] tabular",
+                step === i + 1
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                  : step > i + 1
+                    ? "border-[var(--accent-primary)] text-[var(--accent-primary)]"
+                    : "border-[var(--border-strong)] text-[var(--text-muted)]"
+              )}
+              aria-current={step === i + 1 ? "step" : undefined}
+            >
+              {i + 1}
+            </span>
+            <span className={step === i + 1 ? "font-medium" : "text-[var(--text-muted)]"}>{label}</span>
+            {i < steps.length - 1 && <span className="h-px w-6 bg-[var(--border-subtle)]" />}
+          </li>
+        ))}
+      </ol>
+
+      {step === 1 && (
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Asset type">
+          {ASSET_TYPES.map((a) => {
+            const n = templates.filter((t) => typeOf(t) === a.id).length;
+            const active = assetType === a.id;
+            return (
+              <button
+                key={a.id}
+                role="radio"
+                aria-checked={active}
+                disabled={n === 0}
+                onClick={() => {
+                  setAssetType(a.id);
+                  const only = templates.filter((t) => typeOf(t) === a.id);
+                  setTemplateId(only.length === 1 ? only[0].template_id : "");
+                }}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-[var(--radius-inner)] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  active ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                )}
+              >
+                <a.icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                <span className="min-w-0">
+                  <span className="block text-[13.5px] font-medium">{a.label}</span>
+                  <span className="block text-[12px] text-[var(--text-muted)]">
+                    {a.hint} · {n} template{n === 1 ? "" : "s"}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <Field label="Name" hint="What analysts will see in alerts.">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={selected?.name} />
-        </Field>
-        <Field label="Campaign" hint="Optional. Groups lures around one detection objective.">
-          <Select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-            <option value="">No campaign</option>
-            {campaigns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="What should this lure catch?" hint="Shown to analysts as context on every detection.">
-          <Input
-            value={riskContext}
-            onChange={(e) => setRiskContext(e.target.value)}
-            placeholder="e.g. Lateral recon against internal SSO"
-          />
-        </Field>
-        <label className="flex items-center gap-2 text-[13.5px]">
-          <input type="checkbox" checked={engageAgents} onChange={(e) => setEngageAgents(e.target.checked)} />
-          Trap recognised AI agents (tarpit, maze, canaries)
-        </label>
-        <label className="flex items-center gap-2 text-[13.5px]">
-          <input type="checkbox" checked={deployNow} onChange={(e) => setDeployNow(e.target.checked)} />
-          Deploy to the isolated runtime right away
-        </label>
-      </div>
+      )}
+
+      {step === 2 && (
+        <div className="grid gap-2" role="radiogroup" aria-label="Template">
+          {ofType.map((t) => {
+            const active = selected?.template_id === t.template_id;
+            return (
+              <button
+                key={t.template_id}
+                role="radio"
+                aria-checked={active}
+                onClick={() => setTemplateId(t.template_id)}
+                className={cn(
+                  "cursor-pointer rounded-[var(--radius-inner)] border p-3 text-left transition-colors",
+                  active ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13.5px] font-medium">{t.name}</span>
+                  <span className="flex gap-1">
+                    {t.source === "custom" ? <Badge variant="accent">Yours {t.version}</Badge> : <Badge>Built-in</Badge>}
+                  </span>
+                </div>
+                <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">{t.description}</p>
+                {t.mitre_lures.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {t.mitre_lures.slice(0, 5).map((m) => (
+                      <span key={m} className="font-mono text-[11px] text-[var(--text-muted)]">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+          <p className="text-[12px] text-[var(--text-muted)]">Need something else? Build your own under Deception fabric → Templates.</p>
+        </div>
+      )}
+
+      {step === 3 && selected && (
+        <div className="space-y-5">
+          <div className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] px-3 py-2 text-[13px]">
+            <span className="text-[var(--text-muted)]">Template </span>
+            <span className="font-medium">{selected.name}</span>
+            {selected.source === "custom" && <span className="text-[var(--text-muted)]"> {selected.version}</span>}
+          </div>
+          <Field label="Name" hint="What analysts will see in alerts. Also becomes the last part of the lure's path.">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={selected.name} />
+          </Field>
+          {(selected.parameters ?? []).map((p) => (
+            <Field key={p.key} label={p.label || p.key} hint={`Up to ${p.max_length} characters. Synthetic values only.`}>
+              <Input
+                value={params[p.key] ?? p.default}
+                maxLength={p.max_length}
+                onChange={(e) => setParams({ ...params, [p.key]: e.target.value })}
+              />
+            </Field>
+          ))}
+          <Field label="Campaign" hint="Optional. Groups lures around one detection objective.">
+            <Select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
+              <option value="">No campaign</option>
+              {campaigns
+                .filter((c) => c.status !== "completed")
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          <Field label="Zone" hint="Where it sits, e.g. dmz, finance or prod-k8s. Used for coverage.">
+            <Input value={zone} onChange={(e) => setZone(e.target.value)} placeholder="isolated-deception-net" />
+          </Field>
+          <Field label="What should this lure catch?" hint="Shown to analysts as context on every detection.">
+            <Input value={riskContext} onChange={(e) => setRiskContext(e.target.value)} placeholder="e.g. Lateral recon against internal SSO" />
+          </Field>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <input type="checkbox" checked={engageAgents} onChange={(e) => setEngageAgents(e.target.checked)} />
+            Trap recognised AI agents (tarpit, maze, canaries)
+          </label>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <input type="checkbox" checked={deployNow} onChange={(e) => setDeployNow(e.target.checked)} />
+            Deploy to the isolated runtime right away
+          </label>
+        </div>
+      )}
     </Drawer>
   );
 }
@@ -288,7 +385,7 @@ function LuresView() {
   const [retiring, setRetiring] = useState<DeceptionAsset | null>(null);
   const [tuning, setTuning] = useState<DeceptionAsset | null>(null);
 
-  const templatesQ = useQuery({ queryKey: ["mirage-templates"], queryFn: () => apiFetch<DeceptionTemplate[]>("/mirage/templates"), staleTime: Infinity });
+  const templatesQ = useQuery({ queryKey: ["mirage-templates"], queryFn: () => apiFetch<DeceptionTemplate[]>("/mirage/templates"), staleTime: 60_000 });
   const campaignsQ = useQuery({ queryKey: ["mirage-campaigns"], queryFn: () => apiFetch<DeceptionCampaign[]>("/mirage/campaigns") });
   const assetsQ = useQuery({ queryKey: ["mirage-assets"], queryFn: () => apiFetch<DeceptionAsset[]>("/mirage/assets") });
   const recsQ = useQuery({ queryKey: ["mirage-recommendations"], queryFn: () => apiFetch<Recommendation[]>("/mirage/recommendations") });
@@ -314,6 +411,16 @@ function LuresView() {
       return !q || a.name.toLowerCase().includes(q) || a.endpoint_path.toLowerCase().includes(q);
     })
     .sort((a, b) => b.interaction_count - a.interaction_count);
+
+  const latestVersion = (id: string) => Number((templatesQ.data?.find((t) => t.template_id === id)?.version ?? "v0").replace("v", "")) || 0;
+  const upgrade = useMutation({
+    mutationFn: (a: DeceptionAsset) => apiFetch<DeceptionAsset>(`/mirage/assets/${a.id}/upgrade-template`, { method: "POST" }),
+    meta: { errorMessage: "Couldn't upgrade the lure" },
+    onSuccess: (a) => {
+      toast.success(`${a.name} now uses template v${a.template_version}`, a.lifecycle_status === "deployed" ? "Re-pushed to the runtime." : undefined);
+      INVALIDATE.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
 
   const lifecycle = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "deploy" | "retire" | "rollback" | "benign-probe"; name: string }) =>
@@ -403,7 +510,21 @@ function LuresView() {
                         <span className="font-mono">{a.endpoint_path}</span>
                         <span>{templateName(a.template_id)}</span>
                         {campaignName(a.campaign_id) && <span>in {campaignName(a.campaign_id)}</span>}
-                        {a.config_version > 1 && <span>v{a.config_version}</span>}
+                        {a.config_version > 1 && <span>config v{a.config_version}</span>}
+                        {a.template_version && (
+                          <span>
+                            template v{a.template_version}
+                            {latestVersion(a.template_id) > a.template_version && (
+                              <button
+                                className="ml-1 cursor-pointer text-[var(--accent-primary)] hover:underline"
+                                onClick={() => upgrade.mutate(a)}
+                                title={`Move this lure to template v${latestVersion(a.template_id)}`}
+                              >
+                                upgrade to v{latestVersion(a.template_id)}
+                              </button>
+                            )}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-3 py-3">
@@ -540,7 +661,7 @@ function LuresView() {
 }
 
 export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
-  const [tab, setTab] = useState<"lures" | "honeytokens" | "coverage">("lures");
+  const [tab, setTab] = useState<"lures" | "templates" | "honeytokens" | "coverage">("lures");
   return (
     <div className="space-y-5">
       <Segmented
@@ -549,11 +670,12 @@ export function DeceptionFabricPage({ onNavigate }: { onNavigate?: (r: NavRoute)
         onChange={setTab}
         options={[
           { value: "lures", label: "Lures" },
+          { value: "templates", label: "Templates" },
           { value: "honeytokens", label: "Honeytokens" },
           { value: "coverage", label: "Coverage" },
         ]}
       />
-      {tab === "lures" ? <LuresView /> : tab === "honeytokens" ? <HoneytokensView /> : <CoverageView onNavigate={onNavigate} />}
+      {tab === "lures" ? <LuresView /> : tab === "templates" ? <TemplateStudio /> : tab === "honeytokens" ? <HoneytokensView /> : <CoverageView onNavigate={onNavigate} />}
     </div>
   );
 }

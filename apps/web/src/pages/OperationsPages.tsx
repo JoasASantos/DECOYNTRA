@@ -1,26 +1,23 @@
+import { CampaignsView } from "../components/deception/CampaignsView";
 import { useMemo, useState } from "react";
 import { SensorsCard } from "../components/SensorsCard";
 import { ChangeRequestsCard } from "../components/ChangeRequests";
 import { ReportsCenter } from "../components/ReportsCenter";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Copy, Download, FileJson, Hourglass, Plus, Printer, Search, ShieldAlert, ShieldCheck, Target } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Copy, Download, FileJson, Hourglass, Printer, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { formatDateTime, timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
-import type { AuthUser, CommandCenterMetrics, DeceptionAsset, DeceptionCampaign } from "../types";
+import type { AuthUser, CommandCenterMetrics } from "../types";
 import {
   Badge,
   Button,
   Card,
   CardHeader,
-  Drawer,
-  EmptyState,
   ErrorState,
-  Field,
   Input,
   Skeleton,
   Stat,
-  Textarea,
   cn,
 } from "../components/ui/primitives";
 import { ConnectorsPanel } from "./ConnectorsPanel";
@@ -37,137 +34,9 @@ function downloadJson(filename: string, data: unknown) {
 
 // --------------------------------------------------------------------------------------------- Campaigns
 export function CampaignsPage() {
-  const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [objective, setObjective] = useState("");
-  const campaignsQ = useQuery({ queryKey: ["mirage-campaigns"], queryFn: () => apiFetch<DeceptionCampaign[]>("/mirage/campaigns") });
-  const assetsQ = useQuery({ queryKey: ["mirage-assets"], queryFn: () => apiFetch<DeceptionAsset[]>("/mirage/assets") });
-
-  const create = useMutation({
-    mutationFn: () => apiFetch("/mirage/campaigns", { method: "POST", body: JSON.stringify({ name, objective }) }),
-    meta: { errorMessage: "Couldn't create the campaign" },
-    onSuccess: () => {
-      toast.success(`Created ${name}`);
-      ["mirage-campaigns", "command-center"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      setOpen(false);
-      setName("");
-      setObjective("");
-    },
-  });
-
-  const lures = (id: string) => (assetsQ.data ?? []).filter((a) => a.campaign_id === id);
-
-  return (
-    <div className="space-y-5">
-      <Card className="p-5">
-        <CardHeader
-          title="Campaigns"
-          description="A campaign groups lures around one detection objective and scores how well they draw adversaries in."
-          actions={
-            <Button onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4" /> New campaign
-            </Button>
-          }
-          className="mb-0"
-        />
-      </Card>
-
-      {campaignsQ.error && <ErrorState error={campaignsQ.error} onRetry={() => campaignsQ.refetch()} />}
-      {campaignsQ.isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
-        </div>
-      ) : (campaignsQ.data?.length ?? 0) === 0 ? (
-        <EmptyState
-          icon={Target}
-          title="No campaigns yet"
-          action={
-            <Button onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4" /> Create a campaign
-            </Button>
-          }
-        >
-          For example: "Catch credential harvesting in the finance subnet", then attach the lures that serve it.
-        </EmptyState>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {campaignsQ.data!.map((c) => {
-            const attached = lures(c.id);
-            const touches = attached.reduce((n, a) => n + a.interaction_count, 0);
-            return (
-              <Card key={c.id} className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="text-[15px] font-semibold">{c.name}</h3>
-                    <p className="mt-1 text-[13px] text-[var(--text-muted)]">{c.objective}</p>
-                  </div>
-                  <Badge variant={c.status === "active" ? "success" : "neutral"} className="capitalize">
-                    {c.status}
-                  </Badge>
-                </div>
-                <div className="mt-4">
-                  <div className="flex items-baseline justify-between text-[12.5px] text-[var(--text-muted)]">
-                    <span>Effectiveness</span>
-                    <span className="tabular text-[15px] font-semibold text-[var(--text-primary)]">{c.effectiveness_score}%</span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 rounded-full bg-[var(--bg-elevated)]">
-                    <div className="h-1.5 rounded-full bg-[var(--accent-primary)]" style={{ width: `${Math.min(100, c.effectiveness_score)}%` }} />
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-[var(--text-muted)]">
-                  <span>
-                    <span className="tabular font-medium text-[var(--text-primary)]">{attached.length}</span> lure{attached.length === 1 ? "" : "s"}
-                  </span>
-                  <span>
-                    <span className="tabular font-medium text-[var(--text-primary)]">{touches}</span> touches
-                  </span>
-                  <span>version {c.version}</span>
-                  <span>created {timeAgo(c.created_at)}</span>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      <Drawer
-        open={open}
-        onClose={() => setOpen(false)}
-        title="New campaign"
-        description="Name the objective; attach lures to it from the deception fabric."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending || name.trim().length < 2 || objective.trim().length < 4}>
-              {create.isPending ? "Creating…" : "Create campaign"}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <Field label="Name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Finance subnet credential trap" />
-          </Field>
-          <Field label="Objective" hint="What adversary behaviour should this campaign detect?">
-            <Textarea
-              rows={4}
-              value={objective}
-              onChange={(e) => setObjective(e.target.value)}
-              className="font-sans text-[13.5px]"
-              placeholder="Detect lateral reconnaissance and credential harvesting inside the synthetic finance subnet."
-            />
-          </Field>
-        </div>
-      </Drawer>
-    </div>
-  );
+  return <CampaignsView />;
 }
 
-// --------------------------------------------------------------------------------------------- Friction
 export function FrictionPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
   const metricsQ = useQuery({ queryKey: ["command-center"], queryFn: () => apiFetch<CommandCenterMetrics>("/metrics/command-center") });
   const afi = metricsQ.data?.afi;

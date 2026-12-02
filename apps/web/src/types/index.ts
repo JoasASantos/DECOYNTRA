@@ -20,6 +20,125 @@ export interface DeceptionTemplate {
   tags: string[];
   mitre_lures: string[];
   routes: string[];
+  asset_type?: string;
+  source?: "builtin" | "custom";
+  dynamic?: boolean;
+  parameters?: TemplateParameter[];
+}
+
+export interface TemplateParameter {
+  key: string;
+  label: string;
+  default: string;
+  max_length: number;
+}
+
+export interface TemplateRoute {
+  status: number;
+  content_type: string;
+  body: unknown;
+  event: string;
+}
+
+export interface TemplateManifest {
+  schema?: string;
+  name: string;
+  category: string;
+  description: string;
+  endpoint_prefix: string;
+  tags: string[];
+  mitre: string[];
+  parameters: TemplateParameter[];
+  routes: Record<string, TemplateRoute>;
+}
+
+export interface TemplateUsage {
+  lures: number;
+  live: number;
+  interactions: number;
+  sessions: number;
+  detections: number;
+  sessions_per_lure: number;
+}
+
+export interface StudioTemplate {
+  template_id: string;
+  name: string;
+  category: string;
+  asset_type: string;
+  description: string;
+  version: string;
+  status: "draft" | "published" | "archived";
+  source: "builtin" | "custom";
+  dynamic: boolean;
+  has_draft: boolean;
+  based_on?: string | null;
+  tags: string[];
+  mitre_lures: string[];
+  routes: string[];
+  usage: TemplateUsage;
+  updated_at?: string;
+}
+
+export interface StudioList {
+  templates: StudioTemplate[];
+  asset_types: Array<{ id: string; label: string; categories: string[] }>;
+  custom_categories: string[];
+}
+
+export interface TemplateTestResult {
+  ok: boolean;
+  checks: Array<{ check: string; ok: boolean; detail: string }>;
+  warnings: string[];
+  digest: string | null;
+  routes: Array<{ path: string; status: number; content_type: string; event: string; bytes: number }>;
+}
+
+export interface TemplateVersion {
+  version: number;
+  state: "draft" | "published" | "superseded";
+  sha256: string;
+  change_note: string;
+  created_at: string;
+  published_at: string | null;
+  tested: boolean;
+  test_ok: boolean;
+  manifest?: TemplateManifest;
+  test?: TemplateTestResult | null;
+}
+
+export interface StudioDetail {
+  template_id: string;
+  source: "builtin" | "custom";
+  status: "draft" | "published" | "archived";
+  dynamic: boolean;
+  name: string;
+  based_on?: string | null;
+  published_version?: number | null;
+  manifest?: TemplateManifest;
+  versions: TemplateVersion[];
+  draft: TemplateVersion | null;
+  published: TemplateVersion | null;
+  diff: { fields: string[]; added_routes: string[]; removed_routes: string[]; changed_routes: string[] } | null;
+}
+
+export interface ManifestValidation {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface CampaignCriterion {
+  metric: string;
+  target: number;
+}
+
+export interface CampaignSummary {
+  lures: number;
+  live_lures: number;
+  interactions: number;
+  sessions: number;
+  detections: number;
 }
 
 export interface DeceptionCampaign {
@@ -27,10 +146,49 @@ export interface DeceptionCampaign {
   tenant_id: string;
   name: string;
   objective: string;
-  status: string;
+  status: "draft" | "active" | "paused" | "completed" | string;
   version: number;
   effectiveness_score: number;
   created_at: string;
+  goals?: string[];
+  scope?: { zones?: string[]; environments?: string[]; notes?: string };
+  success_criteria?: CampaignCriterion[];
+  owner?: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  launched_at?: string | null;
+  closed_at?: string | null;
+  closing_note?: string;
+  period_ended?: boolean;
+  summary?: CampaignSummary;
+}
+
+export interface CampaignReport {
+  report: { version: string; generated_at: string; start: string; end: string; final: boolean };
+  campaign: DeceptionCampaign;
+  headline: CampaignSummary & { high_confidence: number; effectiveness: number; time_to_first_detection_hours: number | null };
+  detections: { by_severity: Record<string, number>; triaged: number; false_positives: number; false_positive_rate_pct: number | null };
+  signals: {
+    rules: Array<{ rule_id: string; title: string; count: number }>;
+    techniques: Array<{ technique_id: string; count: number }>;
+    agent_frameworks: Array<{ framework: string; count: number }>;
+  };
+  correlation: { sessions_on_multiple_lures: number; sessions_reusing_bait: number; sessions_engaged_by_counter_agent: number };
+  coverage: { scope_zones: string[]; covered_zones: string[]; missing_zones: string[]; lure_zones: string[] };
+  lures: Array<{ id: string; name: string; template_id: string; zone: string; state: string; sessions: number }>;
+  criteria: Array<CampaignCriterion & { label: string; direction: "min" | "max"; unit: string; observed: number | null; status: "met" | "not_met" | "pending" | "unknown" }>;
+  criteria_summary: { met: number; not_met: number; pending: number; unknown: number };
+  limitations: string[];
+}
+
+export interface CampaignDetail extends DeceptionCampaign {
+  report: CampaignReport;
+  lures: DeceptionAsset[];
+}
+
+export interface CampaignOptions {
+  goals: Array<{ id: string; label: string }>;
+  metrics: Array<{ id: string; label: string; direction: "min" | "max"; unit: string }>;
 }
 
 export interface DeceptionAsset {
@@ -52,6 +210,8 @@ export interface DeceptionAsset {
   interaction_count: number;
   last_interaction_at: string | null;
   counter_agent?: CounterAgentConfig;
+  template_version?: number | null;
+  template_params?: Record<string, string>;
   created_at: string;
 }
 

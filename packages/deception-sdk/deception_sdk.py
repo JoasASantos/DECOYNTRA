@@ -210,10 +210,16 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
 }
 
 
-def route_digest(template_id: str, endpoint_path: str, counter_agent: dict | None) -> str:
-    """Fingerprint of what a sensor serves for a lure; the control plane compares it to detect drift."""
+def route_digest(template_id: str, endpoint_path: str, counter_agent: dict | None, routes: dict | None = None) -> str:
+    """Fingerprint of what a sensor serves for a lure; the control plane compares it to detect drift.
+
+    ``routes`` covers the served content, so publishing a new template version shows up as drift and gets re-pushed.
+    """
     import hashlib
     import json as _json
 
-    blob = _json.dumps({"t": template_id, "p": "/" + endpoint_path.strip("/"), "ca": counter_agent or {}}, sort_keys=True)
+    content = {"t": template_id, "p": "/" + endpoint_path.strip("/"), "ca": counter_agent or {}}
+    if routes:
+        content["r"] = hashlib.sha256(_json.dumps(routes, sort_keys=True, default=str).encode()).hexdigest()
+    blob = _json.dumps(content, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]

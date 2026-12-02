@@ -28,8 +28,10 @@ logger = logging.getLogger("decoyntra.runtime_sync")
 def desired_digest(asset: DeceptionAsset) -> str:
     from app.routers.mirage import DEFAULT_COUNTER_AGENT  # same default the deploy path sends
 
+    from app.services.template_registry import routes_for_asset
+
     ca = json.loads(asset.config_json or "{}").get("counter_agent", DEFAULT_COUNTER_AGENT)
-    return route_digest(asset.template_id, asset.endpoint_path, ca)
+    return route_digest(asset.template_id, asset.endpoint_path, ca, routes_for_asset(asset))
 
 
 async def runtime_routes() -> list[dict[str, Any]] | None:
