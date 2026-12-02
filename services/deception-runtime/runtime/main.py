@@ -22,6 +22,7 @@ from counter_agent import (
     CounterAgentPolicy,
     Engagement,
     SessionMemory,
+    canary_for,
     find_canaries,
     maze_page,
     observe_pacing,
@@ -30,6 +31,8 @@ from counter_agent import (
     tarpit_delay_ms,
 )
 from deception_sdk import BUILTIN_TEMPLATES, route_digest
+from ai_lures import AiContext
+from ai_lures import respond as ai_respond
 from honeytokens import credential_fingerprints
 from event_schema import DeceptionEvent, EventCategory, Severity, redact_mapping
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -277,6 +280,43 @@ async def serve_synthetic_decoy(full_path: str, request: Request):
         credential_fingerprints=cred_fps,
         idempotency_key=f"{SENSOR_ID}-{uuid4()}",
     )
+    # AI lures (LLM API, MCP) answer dynamically; everything else uses the template's static routes.
+    ids = (matched.tenant_id, matched.asset_id, session_id)
+    ai_ctx = AiContext(
+        endpoint_prefix=matched.endpoint_path, engaged=engagement.engaged,
+        issue_canary=(lambda slot: canary_for(CANARY_SECRET, *ids, slot)) if engagement.engaged and policy.canaries else (lambda slot: None),
+    )
+    dynamic = ai_respond(matched.template_id, method, subpath, raw_body_bytes[:65_536].decode("utf-8", errors="replace"), ai_ctx)
+    if dynamic is not None:
+        status_code, body, capture = dynamic
+        event.redacted_payload.update(capture)
+        mcp = capture.get("mcp") or {}
+        if mcp.get("method") == "tools/call":
+            event.severity = Severity.CRITICAL if mcp.get("sensitive") else Severity.HIGH
+        elif capture.get("llm", {}).get("api") not in (None, "models") and event.severity in {Severity.LOW, Severity.MEDIUM}:
+            event.severity = Severity.HIGH
+        if engagement.engaged:
+            engagement.canaries_issued += ai_ctx.issued
+            if ai_ctx.issued:
+                engagement.tactics.append("canary")
+            if ai_ctx.steered:
+                engagement.tactics.append("steer")
+            if len(state["links"]) < 400:
+                state["links"].add(matched.endpoint_path.rstrip("/") + "/internal/v2/export")
+            seed = hashlib.sha256(f"{session_id}:{state['requests']}".encode()).digest()
+            engagement.delay_ms = tarpit_delay_ms(policy, state["requests"], seed)
+            if engagement.delay_ms:
+                engagement.tactics.append("tarpit")
+            for t in engagement.tactics:
+                ENGAGEMENTS.labels(tactic=t).inc()
+        event.redacted_payload["counter_agent"] = engagement.summary() if engagement.engaged else None
+        await _emit_event(event)
+        if engagement.delay_ms and TARPIT_SLEEP_SCALE > 0:
+            await asyncio.sleep(engagement.delay_ms / 1000 * TARPIT_SLEEP_SCALE)
+        if status_code == 202 and body == "":
+            return Response(status_code=202)
+        return JSONResponse(status_code=status_code, content=body)
+
     route_spec = matched.routes.get(subpath) or matched.routes.get("/") or {
         "status": 404,
         "content_type": "application/json",

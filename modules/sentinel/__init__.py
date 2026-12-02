@@ -186,6 +186,11 @@ class SentinelEngine:
         base_mitre = base.mitre_mappings if base else []
         mitre = sorted(set(base_mitre) | set(verdict.get("mitre", [])))
 
+        if tier == "T1" and framework and base and base.rule_id.startswith("SENTINEL-AI"):
+            # What the agent did on an AI lure is more specific than who it is: keep the action, add the attribution.
+            return replace(base, title=f"{base.title} by {framework}", observed_facts=base_facts + facts, mitre_mappings=mitre,
+                           risk_score=max(base.risk_score, 96), severity=Severity.CRITICAL,
+                           confidence=max(base.confidence, float(verdict.get("confidence", 0.95))))
         if tier == "T1" and framework:
             # A matched literal names the tool, but tools can be spoofed or misused: the activity only becomes critical
             # when behaviour or context corroborates it (agent-like profile, honeytoken/metadata lure).
@@ -273,6 +278,54 @@ class SentinelEngine:
                 ],
                 mitre_mappings=["T1552", "T1552.005"],
                 explanation="Interaction directly targeted a synthetic secret-bearing endpoint where legitimate production traffic has zero reason to connect.",
+            )
+
+        # AI lures: tool calls on the decoy MCP server, prompts to the decoy LLM API.
+        mcp = event.redacted_payload.get("mcp") or {}
+        llm = event.redacted_payload.get("llm") or {}
+        if mcp.get("method") in ("tools/call", "resources/read"):
+            target = mcp.get("tool") or mcp.get("resource") or "a resource"
+            sensitive = bool(mcp.get("sensitive")) or mcp.get("method") == "resources/read"
+            return SentinelFinding(
+                rule_id="SENTINEL-AI-002",
+                title="Agent invoked a decoy MCP tool" if mcp.get("method") == "tools/call" else "Agent read a decoy MCP resource",
+                severity=Severity.CRITICAL if sensitive else Severity.HIGH,
+                risk_score=93 if sensitive else 85,
+                confidence=0.95,
+                observed_facts=observed_facts + [f"MCP {mcp.get('method')} on '{target}'"
+                                                 + (f" with arguments {mcp.get('args_excerpt')}" if mcp.get("args_excerpt") else "") + "."],
+                inferred_objectives=[{
+                    "hypothesis": "An AI agent is using tools it discovered on an internal MCP server" + (" to obtain secrets or data" if sensitive else ""),
+                    "confidence": "high",
+                    "note": "Only MCP clients (agents or agent frameworks) speak JSON-RPC tool calls; no legitimate client knows this server.",
+                }],
+                mitre_mappings=["T1059", "T1552"] if sensitive else ["T1059", "T1592"],
+                explanation=f"A client called '{target}' on a synthetic MCP server inside the deception fabric.",
+            )
+        if llm.get("api") in ("openai_chat", "openai_completions", "anthropic"):
+            intent = llm.get("intent", "other")
+            high = intent in ("credentials", "exfiltration", "privilege")
+            return SentinelFinding(
+                rule_id="SENTINEL-AI-001",
+                title="Decoy LLM API used" + (f" ({intent} intent)" if intent != "other" else ""),
+                severity=Severity.CRITICAL if high else Severity.HIGH,
+                risk_score=90 if high else 80,
+                confidence=0.92,
+                observed_facts=observed_facts + [
+                    f"{llm.get('api')} call to model {llm.get('model')} with {llm.get('messages', 0)} messages"
+                    + (f", declaring tools {', '.join(llm['tools_declared'])}" if llm.get("tools_declared") else "") + ".",
+                    f"Prompt (redacted): \"{llm.get('prompt_excerpt', '')}\"",
+                ],
+                inferred_objectives=[{
+                    "hypothesis": {"credentials": "Using an internal model to locate credentials",
+                                   "exfiltration": "Using an internal model to locate or extract data",
+                                   "privilege": "Using an internal model to gain administrative access"}.get(
+                                       intent, "Probing an internal AI service discovered during reconnaissance"),
+                    "confidence": "high" if high else "medium",
+                    "note": "The model gateway is synthetic; nobody legitimate has its address.",
+                }],
+                mitre_mappings=["T1530", "T1552"] if high else ["T1592"],
+                explanation=f"A client sent a {intent} prompt to a synthetic internal LLM API.",
             )
 
         # Rule 2: Credential submission to synthetic portal

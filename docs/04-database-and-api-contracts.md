@@ -103,6 +103,17 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Tables (RLS, migration 0009): `autopilot_policies` (one per tenant), `autopilot_decisions` (applied | would_apply | skipped | kept | auto_reverted, with reason, alert and adaptation).
 - `GET /autopilot` (policy, eligible changes, 24 h stats, recent decisions; also settles finished measurements), `PUT /autopilot/policy` (administrators only, audited `autopilot.policy.updated`). Decisions are pushed on the WebSocket as `{"type": "autopilot"}`.
 
+### AI lures (LLM API and MCP server)
+
+- `packages/deception-sdk/ai_lures.py`, answered by the sensor; never calls a model or runs anything.
+  - `tpl-llm-api-lure` (new): OpenAI-compatible `GET /v1/models`, `POST /v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, and Anthropic-compatible `POST /v1/messages`. Answers are deterministic templates by prompt intent (credentials, exfiltration, privilege, recon, other). Agents that declare tools get a tool call pointing into the maze.
+  - `tpl-mcp-agent-lure` (2.0): JSON-RPC 2.0 `initialize`, `notifications/*`, `tools/list`, `tools/call` (query_customer_db, read_secret, list_files, run_report), `resources/list|read`, `prompts/list`; unknown methods return -32601.
+  - Engaged sessions are steered (answers name maze paths, an instruction addressed to automated tools) and receive session canaries in answers, secrets and resources; tarpit applies. Observe mode answers the same API without canaries or steering.
+- Capture in `redacted_payload.llm` (api, model, messages, system_prompt, tools_declared, stream, intent, prompt_excerpt scrubbed of secrets, max 300 chars) and `redacted_payload.mcp` (method, client, tool, arg_keys, args_excerpt scrubbed, sensitive, resource).
+- Rules: `SENTINEL-AI-001` decoy LLM API used (critical for credentials/exfiltration/privilege intent, else high), `SENTINEL-AI-002` decoy MCP tool call or resource read (critical for sensitive tools). A T1 fingerprint keeps the AI rule and adds "by <framework>".
+- `GET /sentinel/sessions/{id}/timeline` (ordered steps: http, llm, mcp, with tactics, tarpit, canaries, followed links), `GET /intel/ai-lures/summary` (tools called, prompt intents, MCP clients, tools agents declared, recent sessions).
+- `scripts/simulate_agent_attack.py --ai` plays an agent against both lures on local dev.
+
 ### Sensor sync (`/api/v1/mirage/runtime`)
 
 - Sensors keep routes in memory. The runtime lists what it serves (`GET /_internal/routes`, with a config digest per lure), exposed through the deployment controller (`GET /controller/assets`). The API reconciles every `runtime_reconcile_interval_seconds` (default 30): re-pushes deployed lures that are missing or drifted (for example after a sensor restart or an autopilot change that did not reach it) and retires routes of lures no longer deployed. Unknown routes are left alone.

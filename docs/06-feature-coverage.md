@@ -19,7 +19,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 11 | Honeytoken Manager | Built (v0.2) | Six typed tokens as bait pairs, batch creation, expiry, revocation, fingerprint detection at the sensor (no token list on sensors), provider-native AWS keys watched through CloudTrail, CANARY-004, coverage link | Org-trail/EventBridge push instead of polling; other providers (GCP, Azure) |
 | 12 | Data & Document Deception | Partial | Docs-repo lure, code decoys (.env/config/runbook) | Synthetic document generator, file-share placement |
 | 13 | Cloud Deception | Partial | IMDS lure | AWS/Azure/GCP connectors, synthetic cloud resources, budgets |
-| 14 | AI & MCP Deception | Partial | MCP tool lure, agent fingerprints, counter-agent maze | Agentic session explorer, tool-call sequences, LLM API lure |
+| 14 | AI & MCP Deception | Built (v0.1) | Decoy LLM API (OpenAI and Anthropic compatible) and JSON-RPC MCP server, intent capture, tool-call capture, steering into the maze, canaries in answers, AI-001/AI-002, session timeline, AI lure summary | Streaming responses, per-tenant tool catalogues, prompt-injection payload library |
 | 15 | Behavioral Detection Engine | Partial | Rules + behaviour-aware severity (tool ID alone is no longer critical), SENTINEL-BEHAV-001 | Sequence/anomaly models, rule tuning UI |
 | 16 | Autonomous Adversary Fingerprinting | Built (v0.1) | Signatures + behavioural classifier (LLM agent / scanner / scripted / human / inconclusive) with evidence, analyst feedback and agreement tracking | Calibration on benchmark data, learned model |
 | 17 | Adversary Session Intelligence | Built | Session timeline, risk, export | Notes, link to cases |

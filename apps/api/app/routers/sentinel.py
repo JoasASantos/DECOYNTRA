@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from datetime import timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -175,6 +176,56 @@ def list_sessions(principal: Principal = Depends(get_current_principal), db: Ses
 class BehaviorFeedback(BaseModel):
     label: Literal["llm_agent_likely", "automated_scanner", "scripted_automation", "human_likely", "inconclusive"]
     note: str = Field(default="", max_length=2000)
+
+
+def _step(r: DeceptionEventRecord) -> dict:
+    """One line of what the adversary did, readable without knowing the event schema."""
+    p = json.loads(r.redacted_payload_json or "{}")
+    ca = p.get("counter_agent") or {}
+    mcp, llm = p.get("mcp") or {}, p.get("llm") or {}
+    if mcp:
+        kind = "mcp"
+        action = f"MCP {mcp.get('method')}" + (f" → {mcp['tool']}" if mcp.get("tool") else "") + (f" → {mcp['resource']}" if mcp.get("resource") else "")
+        detail = mcp.get("args_excerpt") or mcp.get("client") or ""
+    elif llm:
+        kind = "llm"
+        action = {"models": "Listed models", "embeddings": "Requested embeddings"}.get(llm.get("api"), f"Prompted {llm.get('model', 'model')}")
+        detail = llm.get("prompt_excerpt", "")
+        if llm.get("intent") and llm.get("intent") != "other":
+            action += f" ({llm['intent']})"
+    else:
+        kind = "http"
+        action = f"{p.get('method', 'GET')} {p.get('path', '/')}"
+        detail = ""
+    return {
+        "at": (r.occurred_at if r.occurred_at.tzinfo else r.occurred_at.replace(tzinfo=timezone.utc)).isoformat(),
+        "kind": kind, "action": action[:200], "detail": str(detail)[:300], "severity": r.severity,
+        "asset_id": r.asset_id, "followed_link": bool(ca.get("followed_link")), "tactics": ca.get("tactics") or [],
+        "delay_ms": int(ca.get("delay_ms") or 0), "canaries_issued": len(ca.get("canaries_issued") or []),
+        "canary_reused": bool(p.get("canary_reused")), "tools_declared": llm.get("tools_declared") or [],
+    }
+
+
+@router.get("/sentinel/sessions/{session_id}/timeline")
+def session_timeline(session_id: str, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Ordered steps of one adversary session: requests, prompts, MCP calls, and how the fabric answered."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    rows = db.scalars(select(DeceptionEventRecord).where(
+        DeceptionEventRecord.tenant_id == principal.tenant_id, DeceptionEventRecord.session_id == session_id)
+        .order_by(DeceptionEventRecord.occurred_at).limit(500)).all()
+    if not rows:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    steps = [_step(r) for r in rows]
+    tools = [s["action"].split("→ ")[-1] for s in steps if s["kind"] == "mcp" and "tools/call" in s["action"]]
+    return {
+        "session_id": session_id, "steps": steps,
+        "summary": {
+            "steps": len(steps), "mcp_calls": sum(s["kind"] == "mcp" for s in steps), "prompts": sum(s["kind"] == "llm" and s["action"].startswith("Prompted") for s in steps),
+            "tools_called": sorted(set(tools)), "followed_links": sum(s["followed_link"] for s in steps),
+            "time_burned_s": round(sum(s["delay_ms"] for s in steps) / 1000, 1),
+            "canaries_issued": sum(s["canaries_issued"] for s in steps), "canary_reused": any(s["canary_reused"] for s in steps),
+        },
+    }
 
 
 @router.get("/sentinel/sessions/{session_id}/profile")

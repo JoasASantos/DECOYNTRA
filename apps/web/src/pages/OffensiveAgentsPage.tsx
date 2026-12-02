@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crosshair, DatabaseZap, ExternalLink, FlaskConical, Fingerprint, Radar, ScanSearch } from "lucide-react";
+import { AiLuresCard } from "../components/AiLuresCard";
 import { apiFetch } from "../lib/api";
 import { formatDateTime } from "../lib/time";
 import type {
@@ -179,6 +180,8 @@ export function OffensiveAgentsPage() {
         <Stat icon={ScanSearch} label="Frameworks covered" loading={!stats} value={stats?.frameworks ?? 0} hint="Agentic attack tools and prompt packs" />
         <Stat icon={Radar} tone="heat" label="Seen on your fabric" value={observed.filter((f) => f.framework !== "unattributed-agent-technique").length} hint={`${summary?.total_agent_alerts ?? 0} agent alert(s)`} />
       </div>
+
+      <AiLuresCard />
 
       <Card className="p-5">
         <CardHeader

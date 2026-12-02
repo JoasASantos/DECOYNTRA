@@ -126,8 +126,8 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
         template_id="tpl-mcp-agent-lure",
         name="Isolated Synthetic MCP Tool Endpoint",
         category="mcp_endpoint",
-        version="1.0.0",
-        description="Simulates an internal Model Context Protocol server to detect autonomous agent reconnaissance and tool enumeration.",
+        version="2.0.0",
+        description="Synthetic MCP server (JSON-RPC: initialize, tools, resources, prompts). Captures every tool call and steers engaged agents into the maze.",
         default_endpoint_prefix="/decoy/mcp",
         tags=["ai-lure", "mcp", "autonomous-agent"],
         mitre_lures=["T1592", "T1046"],
@@ -143,6 +143,21 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
                     ],
                 },
             },
+        },
+    ),
+    "tpl-llm-api-lure": DeceptionTemplate(
+        template_id="tpl-llm-api-lure",
+        name="Internal LLM API (OpenAI and Anthropic compatible)",
+        category="llm_api",
+        version="1.0.0",
+        description="Synthetic internal model gateway. Agents that find it try stolen keys and prompts; every call is captured "
+                    "and engaged sessions are steered into the maze. No model is ever called.",
+        default_endpoint_prefix="/decoy/llm",
+        tags=["ai-lure", "llm", "autonomous-agent"],
+        mitre_lures=["T1592", "T1552", "T1530"],
+        routes={
+            "/": {"status": 200, "content_type": "application/json",
+                  "body": {"service": "platform-ai-gateway", "docs": "/v1/models", "auth": "Bearer"}},
         },
     ),
     "tpl-synthetic-docs-repo": DeceptionTemplate(

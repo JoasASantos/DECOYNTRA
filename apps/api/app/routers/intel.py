@@ -245,3 +245,46 @@ def counter_agent_summary(principal: Principal = Depends(get_current_principal),
         "canaries_reused": int(reused),
         "tactics": dict(tactics),
     }
+
+
+@router.get("/ai-lures/summary")
+def ai_lure_summary(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """What agents did on the decoy LLM API and MCP server: tools called, prompt intents, MCP clients, sessions."""
+    set_tenant_rls_context(db, principal.tenant_id)
+    rows = db.scalars(select(DeceptionEventRecord).where(DeceptionEventRecord.tenant_id == principal.tenant_id)
+                      .order_by(desc(DeceptionEventRecord.occurred_at)).limit(5000)).all()
+    tools: Counter[str] = Counter()
+    methods: Counter[str] = Counter()
+    intents: Counter[str] = Counter()
+    clients: Counter[str] = Counter()
+    declared: Counter[str] = Counter()
+    sessions: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        p = json.loads(r.redacted_payload_json or "{}")
+        mcp, llm = p.get("mcp") or {}, p.get("llm") or {}
+        if not (mcp or llm):
+            continue
+        s = sessions.setdefault(r.session_id, {"session_id": r.session_id, "mcp_calls": 0, "prompts": 0, "last_seen": r.occurred_at.isoformat(),
+                                               "tools": set(), "intents": set()})
+        if mcp:
+            s["mcp_calls"] += 1
+            methods[mcp.get("method", "?")] += 1
+            if mcp.get("tool"):
+                tools[mcp["tool"]] += 1
+                s["tools"].add(mcp["tool"])
+            if mcp.get("client"):
+                clients[mcp["client"]] += 1
+        if llm and llm.get("api") not in ("models", "embeddings", "invalid"):
+            s["prompts"] += 1
+            intents[llm.get("intent", "other")] += 1
+            s["intents"].add(llm.get("intent", "other"))
+            for t in llm.get("tools_declared") or []:
+                declared[t] += 1
+    top = sorted(sessions.values(), key=lambda x: x["last_seen"], reverse=True)[:20]
+    for s in top:
+        s["tools"], s["intents"] = sorted(s["tools"]), sorted(s["intents"])
+    return {
+        "sessions": len(sessions), "mcp_calls": sum(methods.values()), "prompts": sum(intents.values()),
+        "tools_called": tools.most_common(10), "mcp_methods": methods.most_common(10), "prompt_intents": intents.most_common(),
+        "mcp_clients": clients.most_common(10), "tools_declared_by_agents": declared.most_common(10), "recent_sessions": top,
+    }

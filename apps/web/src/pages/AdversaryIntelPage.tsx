@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Crosshair, Download, ShieldAlert, Sparkles } from "lucide-react";
+import { SessionTimeline } from "../components/SessionTimeline";
 import { apiFetch } from "../lib/api";
 import { apiTime, formatDateTime, timeAgo } from "../lib/time";
 import type { Adaptation, BehaviorLabel, BehaviorProfile, SentinelAlert, TelemetryEvent } from "../types";
@@ -330,39 +331,7 @@ function AlertDetail({ alert }: { alert: SentinelAlert }) {
         <h3 className="mb-3 text-[13px] font-semibold">
           Session timeline <span className="font-mono font-normal text-[var(--text-muted)]">{alert.session_id}</span>
         </h3>
-        {timeline.isLoading ? (
-          <Skeleton className="h-24" />
-        ) : events.length === 0 ? (
-          <p className="text-[13px] text-[var(--text-muted)]">No events recorded for this session.</p>
-        ) : (
-          <ol className="relative ml-1.5 space-y-3 border-l border-[var(--border-subtle)] pl-4">
-            {events.map((ev) => (
-              <li key={ev.event_id} className="relative text-[13px]">
-                <span
-                  className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full ring-4 ring-[var(--bg-surface)]"
-                  style={{
-                    background:
-                      ev.severity === "critical" ? "var(--heat-3)" : ev.severity === "high" ? "var(--heat-2)" : ev.severity === "medium" ? "var(--heat-1)" : "var(--border-strong)",
-                  }}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[12.5px]">
-                    {String(ev.redacted_payload?.method ?? "")} {String(ev.redacted_payload?.path ?? ev.event_action)}
-                  </span>
-                  {(ev.agent_signature_hits?.length ?? 0) > 0 && (
-                    <Badge variant="critical">
-                      <Crosshair className="h-3 w-3" /> {ev.agent_signature_hits!.length} fingerprint
-                      {ev.agent_signature_hits!.length === 1 ? "" : "s"}
-                    </Badge>
-                  )}
-                </div>
-                <div className="text-[12px] text-[var(--text-muted)]">
-                  {formatDateTime(ev.occurred_at)} from <span className="font-mono">{ev.source_ip}</span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
+        <SessionTimeline sessionId={alert.session_id} />
       </section>
 
       <section className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-4">

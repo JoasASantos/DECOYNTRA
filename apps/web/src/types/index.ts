@@ -494,3 +494,36 @@ export interface Honeytoken {
   last_reuse_ip: string | null;
   last_reuse_session: string | null;
 }
+
+export interface TimelineStep {
+  at: string;
+  kind: "http" | "llm" | "mcp";
+  action: string;
+  detail: string;
+  severity: string;
+  asset_id: string;
+  followed_link: boolean;
+  tactics: string[];
+  delay_ms: number;
+  canaries_issued: number;
+  canary_reused: boolean;
+  tools_declared: string[];
+}
+
+export interface SessionTimelineData {
+  session_id: string;
+  steps: TimelineStep[];
+  summary: { steps: number; mcp_calls: number; prompts: number; tools_called: string[]; followed_links: number; time_burned_s: number; canaries_issued: number; canary_reused: boolean };
+}
+
+export interface AiLureSummary {
+  sessions: number;
+  mcp_calls: number;
+  prompts: number;
+  tools_called: Array<[string, number]>;
+  mcp_methods: Array<[string, number]>;
+  prompt_intents: Array<[string, number]>;
+  mcp_clients: Array<[string, number]>;
+  tools_declared_by_agents: Array<[string, number]>;
+  recent_sessions: Array<{ session_id: string; mcp_calls: number; prompts: number; last_seen: string; tools: string[]; intents: string[] }>;
+}

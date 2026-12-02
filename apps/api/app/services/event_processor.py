@@ -178,7 +178,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
             inferred_objectives_json=json.dumps(finding.inferred_objectives),
             mitre_mappings_json=json.dumps(finding.mitre_mappings),
             explanation=finding.explanation,
-            agent_framework=verdict.attributed_framework if finding.rule_id.startswith(("SENTINEL-AGENT", "SENTINEL-CANARY")) else None,
+            agent_framework=verdict.attributed_framework if finding.rule_id.startswith(("SENTINEL-AGENT", "SENTINEL-CANARY", "SENTINEL-AI")) else None,
             agent_attribution_json=json.dumps(verdict.to_dict()) if agent_hits else "{}",
             status="open",
         )
