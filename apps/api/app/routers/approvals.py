@@ -4,26 +4,25 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.security import Principal, Role, get_current_principal, require_roles
 from pydantic import BaseModel, Field
 
-from app.db.models import ApprovalPolicy, ApprovalVote, DefensiveRecommendation
+from app.db.models import ApprovalVote, DefensiveRecommendation
+from app.services import change_requests
 from app.db.session import get_db, set_tenant_rls_context
 from app.schemas.contracts import ApprovalDecisionRequest
 from app.services.audit import record_audit_event
 
 router = APIRouter(prefix="/approvals", tags=["Policy & Approvals"])
 RISKS = ("low", "medium", "high", "critical")
-DEFAULT_REQUIRED = {"low": 1, "medium": 1, "high": 1, "critical": 1}
 
 
 def _required(db: Session, tenant_id: str) -> dict[str, int]:
-    row = db.get(ApprovalPolicy, tenant_id)
-    return {**DEFAULT_REQUIRED, **(json.loads(row.required_json) if row else {})}
+    return change_requests.required(db, tenant_id)
 
 
 def _votes(db: Session, tenant_id: str, ids: list[str]) -> dict[str, list[dict]]:
@@ -41,6 +40,7 @@ class PolicyIn(BaseModel):
     medium: int = Field(default=1, ge=1, le=3)
     high: int = Field(default=2, ge=1, le=3)
     critical: int = Field(default=2, ge=1, le=3)
+    platform: int = Field(default=1, ge=1, le=3, description="People needed for sensitive platform changes")
 
 
 @router.get("/policy")
@@ -50,20 +50,32 @@ def get_policy(principal: Principal = Depends(get_current_principal), db: Sessio
 
 
 @router.put("/policy")
-def set_policy(payload: PolicyIn, principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)), db: Session = Depends(get_db)):
-    """How many distinct people must approve an action of each risk level (administrators only)."""
+def set_policy(payload: PolicyIn, response: Response, principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)),
+               db: Session = Depends(get_db)):
+    """How many distinct people must approve each risk level and platform changes (administrators only).
+
+    Raising a requirement applies at once. Lowering one is itself a platform change: with a platform quorum above 1 it
+    waits for other administrators, so the bar cannot be lowered by one person.
+    """
     set_tenant_rls_context(db, principal.tenant_id)
-    row = db.get(ApprovalPolicy, principal.tenant_id)
-    before = _required(db, principal.tenant_id)
-    if row is None:
-        row = ApprovalPolicy(tenant_id=principal.tenant_id, required_json="{}")
-        db.add(row)
-    row.required_json, row.updated_by = json.dumps(payload.model_dump()), principal.user_id
-    record_audit_event(db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value,
-                       action="approval.policy.updated", resource_type="approval_policy", resource_id=principal.tenant_id,
-                       details={"previous": before, "current": payload.model_dump()})
+    new, before = payload.model_dump(), _required(db, principal.tenant_id)
+    admins = change_requests.active_admins(db, principal.tenant_id)
+    if new["platform"] > max(admins, before.get("platform", 1)):
+        raise HTTPException(status_code=422, detail=f"Platform changes cannot need {new['platform']} administrators: this workspace "
+                                                    f"has {admins}. Add administrators first, or nobody could approve changes.")
+    lowered = [k for k, v in new.items() if v < before.get(k, 1)]
+    # If the current platform quorum cannot be met (fewer active administrators), nobody could approve the change:
+    # lowering applies at once instead of deadlocking the workspace.
+    if lowered and admins >= before.get("platform", 1):
+        cr = change_requests.gate(db, principal, "approval_policy", "policy", {"required": new},
+                                  f"Lower approvals for {', '.join(lowered)}: " + ", ".join(f"{k} {before[k]}→{new[k]}" for k in lowered))
+        if cr is not None:
+            db.commit()
+            response.status_code = 202
+            return {"required": before, "change_request": change_requests.serialize(cr)}
+    change_requests.save_approval_policy(db, principal.tenant_id, principal.user_id, principal.role.value, new)
     db.commit()
-    return {"required": payload.model_dump()}
+    return {"required": new}
 
 
 @router.get("")

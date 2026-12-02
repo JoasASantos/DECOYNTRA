@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.security import Principal, Role, get_current_principal, require_roles
 from app.db.models import AutopilotDecision, DeceptionAsset
 from app.db.session import get_db, set_tenant_rls_context
-from app.services import autopilot
+from app.services import autopilot, change_requests
 
 router = APIRouter(prefix="/autopilot", tags=["Adaptive deception"])
 
@@ -56,6 +56,7 @@ async def get_autopilot(
 @router.put("/policy")
 def update_policy(
     payload: PolicyUpdate,
+    response: Response,
     principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)),
     db: Session = Depends(get_db),
 ):
@@ -65,6 +66,14 @@ def update_policy(
     mode = data.pop("mode")
     known = set(_names(db, principal.tenant_id))
     data["excluded_asset_ids"] = [a for a in data["excluded_asset_ids"] if a in known]
+    if mode == "auto":  # changes without a human in the loop: four-eyes when the platform quorum is above 1
+        cr = change_requests.gate(db, principal, "autopilot_auto", "autopilot", {"mode": mode, "config": data},
+                                  f"Autopilot to auto: {len(data['allowed'])} change types, confidence ≥ {round(data['min_confidence'] * 100)}%, "
+                                  f"{data['daily_budget']}/day")
+        if cr is not None:
+            db.commit()
+            response.status_code = 202
+            return {**autopilot.load_policy(db, principal.tenant_id), "change_request": change_requests.serialize(cr)}
     policy = autopilot.save_policy(db, principal.tenant_id, principal.user_id, principal.role.value, mode, data)
     db.commit()
     return policy

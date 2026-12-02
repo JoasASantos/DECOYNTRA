@@ -667,3 +667,25 @@ class ApprovalVote(Base):
     decision: Mapped[str] = mapped_column(String(16), nullable=False)  # approved | rejected
     comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ChangeRequest(Base):
+    """A sensitive platform change waiting for more people to approve it. It executes only at quorum."""
+
+    __tablename__ = "change_requests"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)  # autopilot_auto | model_activate | approval_policy
+    target: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    summary: Mapped[str] = mapped_column(String(300), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)  # pending | executed | rejected | expired | failed
+    required: Mapped[int] = mapped_column(Integer, nullable=False)
+    votes_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    result: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    requested_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    requested_by_email: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

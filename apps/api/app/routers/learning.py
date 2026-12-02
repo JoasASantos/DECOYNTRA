@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.security import Principal, Role, get_current_principal, require_roles
 from app.db.models import DatasetSnapshot, ModelVersion
 from app.db.session import get_db, set_tenant_rls_context
-from app.services import learning
+from app.services import change_requests, learning
 from app.services.audit import record_audit_event
 
 router = APIRouter(prefix="/learning", tags=["Adversarial learning"])
@@ -87,8 +87,22 @@ def _set(model_id: str, new_status: str, principal: Principal, db: Session):
 
 
 @router.post("/models/{model_id}/activate")
-def activate(model_id: str, principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)), db: Session = Depends(get_db)):
-    """Use this model for live behaviour classification (administrators only). The heuristic stays as explanation."""
+def activate(model_id: str, response: Response, principal: Principal = Depends(require_roles(Role.ADMINISTRATOR)),
+             db: Session = Depends(get_db)):
+    """Use this model for live behaviour classification (administrators only). The heuristic stays as explanation.
+
+    With a platform quorum above 1, activation waits for other administrators (change request).
+    """
+    set_tenant_rls_context(db, principal.tenant_id)
+    mv = db.scalars(select(ModelVersion).where(ModelVersion.id == model_id, ModelVersion.tenant_id == principal.tenant_id)).first()
+    if mv is None:
+        raise HTTPException(status_code=404, detail="Model not found.")
+    cr = change_requests.gate(db, principal, "model_activate", mv.id, {"model_id": mv.id},
+                              f"Activate {mv.version} for live classification. {mv.reason}")
+    if cr is not None:
+        db.commit()
+        response.status_code = 202
+        return {**learning.serialize_model(mv), "change_request": change_requests.serialize(cr)}
     return _set(model_id, "active", principal, db)
 
 

@@ -143,6 +143,13 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 
 - `approval_policies` (per tenant: required approvals by risk level, 1–3; default 1) and `approval_votes` (one vote per person per action, RLS, migration 0016). An action is approved when enough distinct people approved it; one rejection stops it; the same person cannot vote twice; blocked-by-policy actions cannot be approved. `GET/PUT /approvals/policy` (administrators, audited). The queue shows votes and progress ("1 of 2 approvals").
 
+### Four-eyes for platform changes (`/api/v1/change-requests`)
+
+- Approval policy key `platform` (1–3, default 1). Above 1, sensitive platform changes become change requests (table `change_requests`, RLS, migration 0017) instead of executing: turning the autopilot to auto, activating a learned model, and lowering any approval requirement. The gated endpoints answer 202 with `change_request`.
+- The requester counts as the first approval and may withdraw; other administrators approve or reject (one vote each); one rejection cancels; at quorum the stored action executes exactly as requested; requests expire after 72 hours. Safer-direction changes (autopilot off or dry run, retiring a model, raising a requirement, revoking a sensor) stay immediate.
+- No lockout: the quorum cannot exceed the number of active administrators, and if the current quorum has become unreachable (an administrator left), lowering it applies at once.
+- `GET /change-requests`, `POST /change-requests/{id}/decide` (administrators, audited as `change.*`). UI: Settings → Changes awaiting approval; the autopilot panel and the Learning tab show their pending request.
+
 ### Scale: derived columns and SQL aggregation
 
 - At ingest, the fields that measurements and summaries need are copied from the payload into indexed columns of `deception_events` (`ca_engaged`, `ca_delay_ms`, `ca_maze`, `ca_followed`, `ca_canaries`, `canary_reused`, `best_tier`, `ai_kind`, `ai_method`, `ai_label`, `ai_client`, `req_path`, `derived_version`; migration 0015, which also backfills existing rows; local SQLite backfills at startup). Indexes: (tenant, asset, time), (tenant, session, time), (tenant, time), (tenant, ai_kind, ai_label), (tenant, ca_engaged), and alerts (tenant, asset, time).

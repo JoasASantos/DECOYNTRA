@@ -4,6 +4,7 @@ import { Brain, Download } from "lucide-react";
 import { apiFetch, getStoredToken } from "../lib/api";
 import { timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
+import { PendingChangeNote, announceIfRequested } from "../components/ChangeRequests";
 import { Badge, type BadgeVariant, Button, Card, CardHeader, ConfirmDialog, Modal, Skeleton, cn } from "../components/ui/primitives";
 
 const CLASS_TEXT: Record<string, string> = {
@@ -66,7 +67,9 @@ export function LearningTab() {
   const setStatus = useMutation({
     mutationFn: ({ m, action }: { m: ModelRow; action: "activate" | "retire" }) => apiFetch(`/learning/models/${m.id}/${action}`, { method: "POST" }),
     meta: { errorMessage: "Couldn't change the model (administrators only)" },
-    onSuccess: (_r, v) => {
+    onSuccess: (r, v) => {
+      qc.invalidateQueries({ queryKey: ["change-requests"] });
+      if (announceIfRequested(r)) { setConfirm(null); return; }
       toast.success(v.action === "activate" ? `${v.m.version} is live` : `${v.m.version} retired`,
         v.action === "activate" ? "New sessions are classified by the learned model." : "Live classification uses the heuristic again.");
       setConfirm(null);
@@ -109,6 +112,7 @@ export function LearningTab() {
             </div>
           ))}
         </div>
+        <PendingChangeNote kind="model_activate" />
         {labelled < 20 && (
           <p className="mt-3 text-[12.5px] text-[var(--text-muted)]">
             Few analyst labels yet: models are evaluated on benchmark sessions. Confirm or correct behaviour on detections to build a real holdout.

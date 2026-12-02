@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SensorsCard } from "../components/SensorsCard";
+import { ChangeRequestsCard } from "../components/ChangeRequests";
 import { ReportsCenter } from "../components/ReportsCenter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Download, FileJson, Hourglass, Plus, Printer, Search, ShieldAlert, ShieldCheck, Target } from "lucide-react";
@@ -476,6 +477,7 @@ export function ReportsAndSettingsPage({
         ))}
       </dl>
     </Card>
+    <ChangeRequestsCard userId={user.id} />
     <SensorsCard />
     </div>
   );

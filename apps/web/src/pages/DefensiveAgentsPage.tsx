@@ -5,6 +5,7 @@ import { apiFetch } from "../lib/api";
 import { apiTime, formatDateTime, timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
 import type { DefensiveRecommendation } from "../types";
+import { announceIfRequested } from "../components/ChangeRequests";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Modal, Segmented, Select, Skeleton, Textarea } from "../components/ui/primitives";
 
 interface CortexAgentsResponse {
@@ -38,10 +39,10 @@ function ApprovalPolicyButton() {
   const save = useMutation({
     mutationFn: () => apiFetch("/approvals/policy", { method: "PUT", body: JSON.stringify(draft) }),
     meta: { errorMessage: "Couldn't save the policy (administrators only)" },
-    onSuccess: () => {
-      toast.success("Approval policy saved");
+    onSuccess: (r) => {
+      if (!announceIfRequested(r)) toast.success("Approval policy saved");
       setOpen(false);
-      ["approval-policy", "approvals"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["approval-policy", "approvals", "change-requests"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });
   const req = q.data?.required;
@@ -62,6 +63,13 @@ function ApprovalPolicyButton() {
               </Select>
             </Field>
           ))}
+          <div className="col-span-2">
+            <Field label="Platform changes" hint="Autopilot to auto, activating a model, lowering any of these numbers.">
+              <Select value={draft.platform ?? 1} onChange={(e) => setDraft({ ...draft, platform: Number(e.target.value) })}>
+                {[1, 2, 3].map((n) => <option key={n} value={n}>{n} {n === 1 ? "administrator (no four-eyes)" : "administrators"}</option>)}
+              </Select>
+            </Field>
+          </div>
         </div>
       </Modal>
     </>

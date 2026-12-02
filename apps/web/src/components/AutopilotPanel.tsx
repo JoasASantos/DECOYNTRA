@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Settings2 } from "lucide-react";
 import { apiFetch } from "../lib/api";
+import { PendingChangeNote, announceIfRequested } from "./ChangeRequests";
 import { timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
 import type { AutopilotDecisionKind, AutopilotMode, AutopilotPolicy, AutopilotState, DeceptionAsset } from "../types";
@@ -44,7 +45,8 @@ export function AutopilotPanel({ assets }: { assets: DeceptionAsset[] }) {
     mutationFn: (p: Editable) => apiFetch<AutopilotPolicy>("/autopilot/policy", { method: "PUT", body: JSON.stringify(p) }),
     meta: { errorMessage: "Couldn't update the autopilot (administrators only)" },
     onSuccess: (p) => {
-      toast.success(p.mode === "auto" ? "Autopilot on" : p.mode === "dry_run" ? "Autopilot in dry run" : "Autopilot off");
+      if (!announceIfRequested(p)) toast.success(p.mode === "auto" ? "Autopilot on" : p.mode === "dry_run" ? "Autopilot in dry run" : "Autopilot off");
+      qc.invalidateQueries({ queryKey: ["change-requests"] });
       setConfirmAuto(false);
       setEditing(false);
       ["autopilot", "adaptations", "mirage-assets"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
@@ -87,6 +89,7 @@ export function AutopilotPanel({ assets }: { assets: DeceptionAsset[] }) {
         </div>
       </div>
 
+      <PendingChangeNote kind="autopilot_auto" />
       <div className="mt-3 flex flex-wrap gap-1.5">
         {guardrails.map((g) => (
           <span key={g} className="rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-[12px] text-[var(--text-muted)]">{g}</span>
