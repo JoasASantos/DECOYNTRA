@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { SensorsCard } from "../components/SensorsCard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Download, FileJson, Hourglass, Plus, Printer, Search, ShieldAlert, ShieldCheck, Target } from "lucide-react";
 import { apiFetch } from "../lib/api";
@@ -438,7 +439,7 @@ export function ReportsAndSettingsPage({
     ["Workspace ID", <code key="id" className="text-[12.5px]">{user.tenant_id}</code>],
     ["Signed in as", `${user.full_name} (${user.email})`],
     ["Role", <span key="role" className="capitalize">{user.role}</span>],
-    ["Tenant isolation", "Scoped tokens and PostgreSQL row-level security on every tenant table"],
+    ["Tenant isolation", "Scoped tokens and PostgreSQL row-level security on every tenant table, tested in CI as a role that cannot bypass it"],
     ["Passwords", "Hashed with Argon2id; sessions use rotating refresh tokens"],
     ["Data from lures", "Secrets are redacted at the sensor before telemetry leaves the isolated runtime"],
     ["Connector secrets", "Encrypted at rest and never returned by the API"],
@@ -473,6 +474,7 @@ export function ReportsAndSettingsPage({
         ))}
       </dl>
     </Card>
+    <SensorsCard />
     </div>
   );
 }

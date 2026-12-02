@@ -68,6 +68,8 @@ services:
       # Fernet key for SIEM/TI connector secrets. Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
       INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
       ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}
+      # Shared sensor token: unset = allowed except in production. Set to false once every sensor is enrolled.
+      ALLOW_SHARED_SENSOR_TOKEN: ${ALLOW_SHARED_SENSOR_TOKEN:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -121,7 +123,10 @@ services:
     container_name: decoyntra-deception-runtime
     environment:
       CONTROL_PLANE_INGEST_URL: http://api:8000/api/v1/ingest/events
-      SENSOR_ID: runtime-edge-01
+      # Enrolled identity (Settings > Sensors): set both to sign events and bind them to one tenant.
+      SENSOR_ID: ${SENSOR_ID:-runtime-edge-01}
+      SENSOR_SECRET: ${SENSOR_SECRET:-}
+      # Legacy shared token, used only when SENSOR_SECRET is empty (shared multi-tenant runtime).
       SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
       CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-dev-controller-token-change-me}
     read_only: true

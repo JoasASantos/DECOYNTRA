@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     refresh_expire_days: int = 7
 
     sensor_shared_secret: str = "dev-sensor-shared-secret-change-me"
+    # Shared sensor token (platform runtime). None: allowed except in production. Enrolled sensors always work.
+    allow_shared_sensor_token: bool | None = None
     controller_token: str = "dev-controller-token-change-me"
     deployment_controller_url: str = "http://localhost:8090"
 

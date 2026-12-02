@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import time
 import hmac
+import json
 import os
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -34,6 +35,7 @@ from deception_sdk import BUILTIN_TEMPLATES, route_digest
 from ai_lures import AiContext
 from ai_lures import respond as ai_respond
 from honeytokens import credential_fingerprints
+from sensor_auth import sign as sign_request
 from event_schema import DeceptionEvent, EventCategory, Severity, redact_mapping
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -44,6 +46,8 @@ SENSOR_ID = os.getenv("SENSOR_ID", "runtime-edge-01")
 CONTROL_PLANE_INGEST_URL = os.getenv("CONTROL_PLANE_INGEST_URL", "http://localhost:8000/api/v1/ingest/events")
 SENSOR_SHARED_SECRET = os.getenv("SENSOR_SHARED_SECRET", "dev-sensor-shared-secret-change-me")
 CONTROLLER_TOKEN = os.getenv("CONTROLLER_TOKEN", "dev-controller-token-change-me")
+# Enrolled sensor identity (Settings > Sensors). When set, events are signed and bound to the sensor's tenant.
+SENSOR_SECRET = os.getenv("SENSOR_SECRET", "")
 # Key for deterministic per-session canaries. Derived from the sensor secret unless set explicitly.
 CANARY_SECRET = os.getenv("CANARY_SECRET") or hashlib.sha256(f"canary:{SENSOR_SHARED_SECRET}".encode()).hexdigest()
 # Tests set this to 0 so tarpit delays are computed and reported but not actually slept.
@@ -148,18 +152,26 @@ def retire_route(asset_id: str, x_controller_token: str | None = Header(default=
     return {"retired": True, "asset_id": asset_id}
 
 
+def ingest_request(event: DeceptionEvent) -> tuple[bytes, dict[str, str]]:
+    """Body and headers for the control plane: signed with the sensor's own secret, or the legacy shared token."""
+    body = json.dumps(event.model_dump(mode="json"), separators=(",", ":")).encode()
+    headers = {"Content-Type": "application/json"}
+    if SENSOR_SECRET:
+        headers.update({"X-Sensor-Id": SENSOR_ID, **sign_request(SENSOR_SECRET, body)})
+    else:
+        headers["X-Sensor-Token"] = SENSOR_SHARED_SECRET
+    return body, headers
+
+
 async def _emit_event(event: DeceptionEvent) -> None:
     sanitized = event.sanitized_copy()
     if registry.custom_emitter is not None:
         await registry.custom_emitter(sanitized)
         return
+    body, headers = ingest_request(sanitized)
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
-            await client.post(
-                CONTROL_PLANE_INGEST_URL,
-                headers={"X-Sensor-Token": SENSOR_SHARED_SECRET},
-                json=sanitized.model_dump(mode="json"),
-            )
+            await client.post(CONTROL_PLANE_INGEST_URL, headers=headers, content=body)
     except Exception:
         # Isolated runtime must never crash or block synthetic responses on telemetry backpressure
         pass

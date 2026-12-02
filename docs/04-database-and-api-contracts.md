@@ -132,6 +132,15 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - `GET /sentinel/sessions/{id}/timeline` (ordered steps: http, llm, mcp, with tactics, tarpit, canaries, followed links), `GET /intel/ai-lures/summary` (tools called, prompt intents, MCP clients, tools agents declared, recent sessions).
 - `scripts/simulate_agent_attack.py --ai` plays an agent against both lures on local dev.
 
+### Sensor identity (`/api/v1/sensors`, ingest)
+
+- Enrolled sensors (table `sensors`, RLS, migration 0014) belong to one tenant. Enrolment returns `SENSOR_ID` (`sns_…`) and a secret once; the secret is stored encrypted (same box as connector secrets).
+- Signed ingest: `X-Sensor-Id`, `X-Sensor-Timestamp`, `X-Sensor-Signature = HMAC-SHA256(secret, "<ts>.<sha256(body)>")` (`packages/event-schema/sensor_auth.py`, shared by runtime and API). Rejected: unknown or revoked sensor, bad signature, body changed after signing, timestamp more than 5 minutes off (event idempotency keys stop exact replays inside the window). Bound: the event's `tenant_id` must be the sensor's tenant and `sensor_id` its own id, so a compromised sensor cannot write into another tenant (403).
+- Rotation issues a new secret and keeps the previous one valid for 24 hours; revocation is immediate. Counters: events received, rejected, last seen and address.
+- The legacy shared token (`X-Sensor-Token`) remains for the platform's shared multi-tenant runtime: allowed by default except when `DECOYNTRA_ENV=production`, controlled by `ALLOW_SHARED_SENSOR_TOKEN`. The runtime signs automatically when `SENSOR_ID` and `SENSOR_SECRET` are set.
+- Transport: terminate TLS (or mTLS with client certificates) at the ingress in front of `/api/v1/ingest`; the signature gives per-sensor identity at the application layer regardless of the proxy.
+- `GET /sensors`, `POST /sensors` (enrol), `POST /sensors/{id}/rotate`, `POST /sensors/{id}/revoke` (administrators, audited). UI: Settings → Sensors.
+
 ### Sensor sync (`/api/v1/mirage/runtime`)
 
 - Sensors keep routes in memory. The runtime lists what it serves (`GET /_internal/routes`, with a config digest per lure), exposed through the deployment controller (`GET /controller/assets`). The API reconciles every `runtime_reconcile_interval_seconds` (default 30): re-pushes deployed lures that are missing or drifted (for example after a sensor restart or an autopilot change that did not reach it) and retires routes of lures no longer deployed. Unknown routes are left alone.
