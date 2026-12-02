@@ -4,6 +4,19 @@
 
 DECOYNTRA is an AI-native, multi-tenant **Adaptive Cyber Deception Platform** (`decoyntra.io`) designed to detect, understand, deceive, delay, and contain autonomous and human adversaries inside authorized environments.
 
+## Screenshots
+
+![Command Center: live hostile activity, who is attacking and the live feed](docs/screenshots/command-center.png)
+
+| | |
+|---|---|
+| ![Offensive AI agents: an Artex agent held in the honeypot](docs/screenshots/offensive-agents.png) | ![Edge diversion: Cloudflare Worker, request simulator and payload workers](docs/screenshots/edge-diversion.png) |
+| **Offensive AI agents** — what each framework tried and what DECOYNTRA did: tarpit, maze, canaries, honeypot diversion, exploits that "worked". | **Edge diversion** — a Cloudflare Worker recognises agents such as Artex on the first request and moves them into a lure. |
+| ![Attack graph from real telemetry](docs/screenshots/attack-graph.png) | ![Deception fabric: lures and their counter-agent settings](docs/screenshots/deception-fabric.png) |
+| **Attack graph** — origin, tooling, session, technique and lure, with the kill chain reached. | **Deception fabric** — isolated synthetic lures, templates, edge Workers, honeytokens and coverage. |
+| ![Adaptive deception: observe, recommend, apply, measure](docs/screenshots/adaptive-deception.png) | ![Sign-in](docs/screenshots/sign-in.png) |
+| **Adaptive deception** — recommendations, autopilot under policy and measured before/after effect. | **Sign-in** — tenant-isolated workspaces, Argon2id, row-level security. |
+
 ## Architecture Overview
 
 - **Control Plane (`apps/api`, `apps/worker`)**: FastAPI, SQLAlchemy 2.0, PostgreSQL (with Row-Level Security), Redis Streams, Argon2id + JWT + CSRF auth, RBAC (`administrator`, `operator`, `analyst`, `viewer`), tamper-evident hash-chained audit logs, and WebSocket live telemetry (`/ws/telemetry`).
