@@ -212,7 +212,7 @@ export function CoverageView({ onNavigate }: { onNavigate?: (r: NavRoute) => voi
                     <th className="px-3 py-2 text-right font-medium">Risk</th>
                     <th className="px-3 py-2 font-medium">Coverage</th>
                     <th className="px-3 py-2 font-medium">Source</th>
-                    <th className="px-5 py-2" />
+                    <th className="sticky right-0 bg-[var(--bg-surface)] px-5 py-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -237,7 +237,7 @@ export function CoverageView({ onNavigate }: { onNavigate?: (r: NavRoute) => voi
                         <td className="px-3 py-2.5 text-[12px] text-[var(--text-muted)]">
                           {[...new Set(a.sources.map((s) => SOURCE[s.source] ?? s.source))].join(", ")}
                         </td>
-                        <td className="px-5 py-2.5 text-right whitespace-nowrap">
+                        <td className="sticky right-0 bg-[var(--bg-surface)] px-5 py-2.5 text-right whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.25)]">
                           {full && (
                             <>
                               <Button size="sm" variant="ghost" aria-label={`Edit ${a.name}`} onClick={() => setEditing(full)}>

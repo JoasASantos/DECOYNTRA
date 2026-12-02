@@ -405,3 +405,26 @@ async def update_counter_agent(
     )
     db.commit()
     return {"asset_id": asset.id, "counter_agent": payload.model_dump(), "adaptation_id": adaptation.id}
+
+
+@router.get("/runtime/status")
+async def runtime_status(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Whether sensors serve every deployed lure with its current settings (read-only check)."""
+    from app.services.runtime_sync import sync_tenant
+
+    return await sync_tenant(db, principal.tenant_id, apply=False)
+
+
+@router.post("/runtime/sync")
+async def runtime_sync(
+    principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+    db: Session = Depends(get_db),
+):
+    """Re-push lures a sensor is missing or serves with stale settings; retire routes of undeployed lures."""
+    from app.services.runtime_sync import sync_tenant
+
+    result = await sync_tenant(db, principal.tenant_id, apply=True)
+    record_audit_event(db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value,
+                       action="mirage.runtime.synced", resource_type="runtime", resource_id=principal.tenant_id, details=result)
+    db.commit()
+    return result

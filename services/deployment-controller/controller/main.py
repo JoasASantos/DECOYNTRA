@@ -38,6 +38,21 @@ def healthz():
     return {"status": "ok", "service": "deployment-controller", "docker_socket": False}
 
 
+def _auth(token: str | None) -> None:
+    if not token or not hmac.compare_digest(token, CONTROLLER_TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorized controller request.")
+
+
+@app.get("/controller/assets")
+async def list_runtime_assets(x_controller_token: str | None = Header(default=None)):
+    """Routes the runtime currently serves (asset, tenant, config digest)."""
+    _auth(x_controller_token)
+    async with httpx.AsyncClient(timeout=4.0) as client:
+        resp = await client.get(f"{DECEPTION_RUNTIME_URL}/_internal/routes", headers={"X-Controller-Token": CONTROLLER_TOKEN})
+        resp.raise_for_status()
+        return resp.json()
+
+
 @app.post("/controller/assets")
 async def apply_asset_deployment(
     cmd: AssetDeploymentCommand,

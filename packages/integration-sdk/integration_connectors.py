@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import secrets as _secrets
 import socket
 import time
 from abc import ABC
@@ -912,6 +913,115 @@ class CloudflareConnector(BaseLiveConnector):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# AWS: provider-native honeytokens (inert IAM keys watched through CloudTrail)
+# ---------------------------------------------------------------------------------------------------------------------
+
+class AwsConnector(BaseLiveConnector):
+    """Creates IAM users with no permissions and one access key each, and finds their use in CloudTrail.
+
+    Use a dedicated, otherwise empty AWS account. The connector's principal needs only iam:CreateUser, iam:TagUser,
+    iam:CreateAccessKey, iam:DeleteAccessKey, iam:DeleteUser and cloudtrail:LookupEvents. Keys created here can
+    authenticate but are allowed nothing; every attempt is recorded by CloudTrail, which is the detection.
+    """
+
+    type_name = "aws"
+    capabilities = frozenset({"honeytokens"})
+    IAM = "https://iam.amazonaws.com/"
+    STS = "https://sts.amazonaws.com/"
+    TARGET = "com.amazonaws.cloudtrail.v20131101.CloudTrail_20131101.LookupEvents"
+
+    def __init__(self, access_key_id: str, secret_access_key: str, regions: str = "us-east-1",
+                 user_path: str = "/decoyntra/", **kw: Any) -> None:
+        super().__init__(**kw)
+        if not re.fullmatch(r"(AKIA|ASIA)[A-Z0-9]{16}", access_key_id or ""):
+            raise ConnectorError("AWS access key id looks invalid.")
+        self.key, self.secret = access_key_id, secret_access_key
+        self.regions = [r.strip() for r in str(regions).split(",") if re.fullmatch(r"[a-z]{2}(-[a-z]+)+-\d", r.strip())][:17] or ["us-east-1"]
+        if not re.fullmatch(r"/([A-Za-z0-9_+=,.@-]+/)*", user_path):
+            raise ConnectorError("IAM path must look like /decoyntra/.")
+        self.user_path = user_path
+
+    async def _query(self, endpoint: str, service: str, params: dict[str, str]) -> httpx.Response:
+        from urllib.parse import urlencode
+
+        from aws_sigv4 import sign
+
+        body = urlencode(params).encode()
+        headers = sign("POST", endpoint, region="us-east-1", service=service, access_key=self.key, secret_key=self.secret,
+                       headers={"Content-Type": "application/x-www-form-urlencoded; charset=utf-8"}, body=body)
+        await self._guard(endpoint)
+        async with self._client() as c:
+            return await c.post(endpoint, content=body, headers=headers)
+
+    @staticmethod
+    def _xml(text: str, tag: str) -> str | None:
+        m = re.search(rf"<{tag}>([^<]*)</{tag}>", text)
+        return m.group(1) if m else None
+
+    async def check(self) -> ConnectorResult:
+        resp = await self._query(self.STS, "sts", {"Action": "GetCallerIdentity", "Version": "2011-06-15"})
+        if resp.status_code < 300:
+            return self._result(resp, detail=f"Authenticated as {self._xml(resp.text, 'Arn')} (account {self._xml(resp.text, 'Account')})")
+        return self._result(resp)
+
+    async def create_key(self, label: str) -> dict[str, str]:
+        name = "svc-" + re.sub(r"[^a-z0-9]", "", label.lower())[:20] + "-" + _secrets.token_hex(3)
+        r = await self._query(self.IAM, "iam", {"Action": "CreateUser", "Version": "2010-05-08", "UserName": name,
+                                                "Path": self.user_path, "Tags.member.1.Key": "decoyntra",
+                                                "Tags.member.1.Value": "honeytoken"})
+        if r.status_code >= 300:
+            raise ConnectorError(f"IAM CreateUser failed: HTTP {r.status_code} {r.text[:200]}")
+        r = await self._query(self.IAM, "iam", {"Action": "CreateAccessKey", "Version": "2010-05-08", "UserName": name})
+        kid, sec = self._xml(r.text, "AccessKeyId"), self._xml(r.text, "SecretAccessKey")
+        if r.status_code >= 300 or not kid or not sec:
+            await self.delete_key(name, None)
+            raise ConnectorError(f"IAM CreateAccessKey failed: HTTP {r.status_code}")
+        return {"user_name": name, "access_key_id": kid, "secret_access_key": sec}
+
+    async def delete_key(self, user_name: str, access_key_id: str | None) -> bool:
+        ok = True
+        if access_key_id:
+            r = await self._query(self.IAM, "iam", {"Action": "DeleteAccessKey", "Version": "2010-05-08",
+                                                    "UserName": user_name, "AccessKeyId": access_key_id})
+            ok = r.status_code < 300
+        r = await self._query(self.IAM, "iam", {"Action": "DeleteUser", "Version": "2010-05-08", "UserName": user_name})
+        return ok and r.status_code < 300
+
+    async def lookup_events(self, access_key_id: str, since_epoch: int) -> list[dict[str, Any]]:
+        """CloudTrail management events made with ``access_key_id`` in each configured region since ``since_epoch``."""
+        from aws_sigv4 import sign
+
+        events: list[dict[str, Any]] = []
+        for region in self.regions:
+            url = f"https://cloudtrail.{region}.amazonaws.com/"
+            body = json.dumps({"LookupAttributes": [{"AttributeKey": "AccessKeyId", "AttributeValue": access_key_id}],
+                               "StartTime": since_epoch, "MaxResults": 50}).encode()
+            headers = sign("POST", url, region=region, service="cloudtrail", access_key=self.key, secret_key=self.secret,
+                           headers={"Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": self.TARGET}, body=body)
+            await self._guard(url)
+            async with self._client() as c:
+                resp = await c.post(url, content=body, headers=headers)
+            if resp.status_code >= 300:
+                raise ConnectorError(f"CloudTrail LookupEvents in {region} failed: HTTP {resp.status_code} {resp.text[:200]}")
+            for e in resp.json().get("Events", []):
+                try:
+                    detail = json.loads(e.get("CloudTrailEvent") or "{}")
+                except ValueError:
+                    detail = {}
+                events.append({
+                    "event_id": e.get("EventId") or detail.get("eventID"),
+                    "event_name": e.get("EventName") or detail.get("eventName"),
+                    "event_source": e.get("EventSource") or detail.get("eventSource"),
+                    "event_time": detail.get("eventTime") or str(e.get("EventTime", "")),
+                    "region": detail.get("awsRegion", region),
+                    "source_ip": detail.get("sourceIPAddress"),
+                    "user_agent": (detail.get("userAgent") or "")[:512],
+                    "error_code": detail.get("errorCode"),
+                })
+        return events
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # GitHub: deception-as-code (decoy files proposed through pull requests)
 # ---------------------------------------------------------------------------------------------------------------------
 
@@ -1099,6 +1209,8 @@ CONNECTOR_SPECS.update({
                            "required": ["client_id"], "secrets": ["client_secret"], "required_secrets": ["client_secret"]},
     "cloudflare": {"cls": CloudflareConnector, "name": "Cloudflare", "config": ["account_id", "list_id"],
                    "required": ["account_id", "list_id"], "secrets": ["api_token"], "required_secrets": ["api_token"]},
+    "aws": {"cls": AwsConnector, "name": "AWS (honeytoken keys)", "config": ["access_key_id", "regions", "user_path"],
+            "required": ["access_key_id"], "secrets": ["secret_access_key"], "required_secrets": ["secret_access_key"]},
     "github": {"cls": GitHubConnector, "name": "GitHub", "config": ["base_url", "owner"], "required": [],
                "secrets": ["token"], "required_secrets": ["token"]},
 })

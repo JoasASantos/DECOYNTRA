@@ -16,7 +16,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 08 | API Deception | Partial | REST + OpenAPI lure, maze for agents | GraphQL lure, per-API usefulness metrics |
 | 09 | Network & Infra Deception | Missing | HTTP only | Non-HTTP services, network map, segment coverage |
 | 10 | Identity Deception | Partial | Login honeytokens (decoy service accounts) pointing at lure login pages, detected by fingerprint | Synthetic identities in the IdP, identity view |
-| 11 | Honeytoken Manager | Built (v0.1) | Six typed tokens as bait pairs, batch creation, expiry, revocation, fingerprint detection at the sensor (no token list on sensors), CANARY-004, coverage link | Provider-native tokens (real cloud keys watched in the provider's audit logs) |
+| 11 | Honeytoken Manager | Built (v0.2) | Six typed tokens as bait pairs, batch creation, expiry, revocation, fingerprint detection at the sensor (no token list on sensors), provider-native AWS keys watched through CloudTrail, CANARY-004, coverage link | Org-trail/EventBridge push instead of polling; other providers (GCP, Azure) |
 | 12 | Data & Document Deception | Partial | Docs-repo lure, code decoys (.env/config/runbook) | Synthetic document generator, file-share placement |
 | 13 | Cloud Deception | Partial | IMDS lure | AWS/Azure/GCP connectors, synthetic cloud resources, budgets |
 | 14 | AI & MCP Deception | Partial | MCP tool lure, agent fingerprints, counter-agent maze | Agentic session explorer, tool-call sequences, LLM API lure |
@@ -47,7 +47,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 39 | Adversarial Cost & Time | Partial | "Cost imposed on agents" (time burned, maze pages, canaries) | Before/after comparison, distributions |
 | 40 | Cyber Defense ROI | Missing | — | Org cost parameters, executive simulator |
 | 41 | Integration Hub | Built | 15 integrations, outbox with retries, health, catalog | Custom connector SDK docs, read/write permission split |
-| 42 | Sensor & Agent Management | Partial | Sensor health, shared-secret auth | Per-sensor identity/certs, signed updates, revocation UI |
+| 42 | Sensor & Agent Management | Partial | Sensor health, shared-secret auth, route reconcile with config digest and resync | Per-sensor identity/certs, signed updates, revocation UI |
 | 43 | Multi-Tenant & MSSP | Partial | Tenant isolation (RLS, scoped tokens) | Tenant admin, limits, MSSP console |
 | 44 | Reporting & Compliance | Partial | Summary report, JSON/print, Wazuh/STIX exports | Report builder, schedules, CSV/PDF, framework mapping |
 | 45 | Governance, Audit & Approval | Partial | Hash-chained audit, approvals with comments, autopilot policy (what may change without approval, admin-only, audited) | Multi-approver |

@@ -43,10 +43,24 @@ SCENARIOS = [
 ]
 
 
+EXPOSURES = [("CVE-2024-3400", "zone-edge-gw", 10.0), ("CVE-2023-4966", "app-core-erp", 9.4)]
+
+
+def seed_environment(c: httpx.Client, auth: dict[str, str]) -> None:
+    """Digital twin, two exposures and the inventory synced from them, so placement has real context."""
+    print("twin:", c.post("/twin/init-fixtures", headers=auth).json())
+    for cve, ref, cvss in EXPOSURES:
+        r = c.post("/zero/ingest", headers=auth, json={"cve_id": cve, "asset_ref": ref, "cvss_score": cvss})
+        print("exposure:", cve, ref, r.status_code)
+    print("inventory sync:", c.post("/inventory/sync", headers=auth).json())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="http://localhost:8010")
     ap.add_argument("--sensor-token", default=os.getenv("SENSOR_SHARED_SECRET", "dev-sensor-shared-secret-change-me"))
+    ap.add_argument("--environment", action="store_true", help="also seed the digital twin, exposures and inventory")
+    ap.add_argument("--environment-only", action="store_true", help="only seed the digital twin, exposures and inventory")
     args = ap.parse_args()
     if not any(h in args.api for h in ("localhost", "127.0.0.1")):
         sys.exit("Refusing to seed a non-local API.")
@@ -56,6 +70,10 @@ def main() -> None:
     login.raise_for_status()
     auth = {"Authorization": f"Bearer {login.json()['access_token']}"}
     tenant_id = login.json()["user"]["tenant_id"]
+    if args.environment or args.environment_only:
+        seed_environment(c, auth)
+        if args.environment_only:
+            return
 
     asset = c.post("/mirage/assets", headers=auth, json={
         "name": "Helios Ledger API (agent lure)", "template_id": "tpl-rest-ledger-api",

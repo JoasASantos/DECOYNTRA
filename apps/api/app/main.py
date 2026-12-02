@@ -15,6 +15,8 @@ from app.core.observability import configure_observability
 from app.core.security import decode_access_token, rate_limiter
 from app.db.session import engine, init_db
 from app.services.connector_dispatch import run_outbox_poller
+from app.services.runtime_sync import run_reconciler
+from app.services.aws_honeytokens import run_poller as run_aws_poller
 from app.routers import (
     adaptations,
     approvals,
@@ -44,16 +46,21 @@ from app.ws.manager import ws_manager
 async def lifespan(_app: FastAPI):
     configure_observability()
     init_db()
-    poller = None
-    if settings.connector_outbox_interval_seconds > 0 and settings.decoyntra_env != "test":
-        poller = asyncio.create_task(run_outbox_poller(engine, settings.connector_outbox_interval_seconds))
+    tasks = []
+    if settings.decoyntra_env != "test":
+        if settings.connector_outbox_interval_seconds > 0:
+            tasks.append(asyncio.create_task(run_outbox_poller(engine, settings.connector_outbox_interval_seconds)))
+        if settings.runtime_reconcile_interval_seconds > 0:
+            tasks.append(asyncio.create_task(run_reconciler(engine, settings.runtime_reconcile_interval_seconds)))
+        if settings.aws_honeytoken_poll_seconds > 0:
+            tasks.append(asyncio.create_task(run_aws_poller(engine, settings.aws_honeytoken_poll_seconds)))
     try:
         yield
     finally:
-        if poller:
-            poller.cancel()
+        for task in tasks:
+            task.cancel()
             with suppress(asyncio.CancelledError):
-                await poller
+                await task
 
 
 app = FastAPI(

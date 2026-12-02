@@ -193,3 +193,12 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
         },
     ),
 }
+
+
+def route_digest(template_id: str, endpoint_path: str, counter_agent: dict | None) -> str:
+    """Fingerprint of what a sensor serves for a lure; the control plane compares it to detect drift."""
+    import hashlib
+    import json as _json
+
+    blob = _json.dumps({"t": template_id, "p": "/" + endpoint_path.strip("/"), "ca": counter_agent or {}}, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]

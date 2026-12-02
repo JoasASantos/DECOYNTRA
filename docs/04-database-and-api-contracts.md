@@ -103,6 +103,11 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Tables (RLS, migration 0009): `autopilot_policies` (one per tenant), `autopilot_decisions` (applied | would_apply | skipped | kept | auto_reverted, with reason, alert and adaptation).
 - `GET /autopilot` (policy, eligible changes, 24 h stats, recent decisions; also settles finished measurements), `PUT /autopilot/policy` (administrators only, audited `autopilot.policy.updated`). Decisions are pushed on the WebSocket as `{"type": "autopilot"}`.
 
+### Sensor sync (`/api/v1/mirage/runtime`)
+
+- Sensors keep routes in memory. The runtime lists what it serves (`GET /_internal/routes`, with a config digest per lure), exposed through the deployment controller (`GET /controller/assets`). The API reconciles every `runtime_reconcile_interval_seconds` (default 30): re-pushes deployed lures that are missing or drifted (for example after a sensor restart or an autopilot change that did not reach it) and retires routes of lures no longer deployed. Unknown routes are left alone.
+- `GET /mirage/runtime/status` (read-only), `POST /mirage/runtime/sync` (operator, audited). Local dev runs the controller with `scripts/dev_controller.sh` (port 8090).
+
 ### Honeytokens (`/api/v1/honeytokens`)
 
 - Typed bait (`packages/deception-sdk/honeytokens.py`): `aws_key`, `db_url`, `login`, `api_key`, `jwt`, `canary` (dctk_). Each is a bait pair: the credential plus a pointer to a lure (`decoy_public_base_url` + lure path), with a ready-to-plant snippet.
@@ -110,6 +115,7 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Registry: `canary_tokens` with `origin_kind = honeytoken` plus `kind`, `fields_json`, `planted_in`, `inventory_asset_id`, `expires_at`, `revoked_at`, `created_by` (migration 0011). A match raises `SENTINEL-CANARY-004` (critical, risk 99) naming where the token was planted. Revoked tokens are ignored; expired ones still alert, flagged as expired.
 - `GET /honeytokens?status=all|active|triggered|expired|revoked`, `POST /honeytokens` (kind, count 1–50, label, planted_in, optional lure, inventory asset, username, prefix, expiry), `POST /honeytokens/{id}/revoke`. Writes need operator or administrator and are audited.
 - An active honeytoken linked to an inventory asset counts as direct coverage in placement.
+- Provider-native AWS keys (`provider: "aws"`, kind `aws_key`, needs an `aws` connector and a lure to file detections under): the connector creates an IAM user under `/decoyntra/` with no policies and one access key, in a dedicated account. A poller (`aws_honeytoken_poll_seconds`, default 300) reads CloudTrail `LookupEvents` by access key in the configured regions, deduplicates by event id and raises `SENTINEL-CANARY-004 … at AWS` with event, region, source address and user agent. `POST /honeytokens/aws/check` runs it on demand; revoking deletes the key and user at AWS. Requests are signed with SigV4 (`packages/integration-sdk/aws_sigv4.py`, no boto3). The connector needs only iam:CreateUser, iam:TagUser, iam:CreateAccessKey, iam:DeleteAccessKey, iam:DeleteUser and cloudtrail:LookupEvents.
 - Local SQLite databases (created with `create_all`) get new nullable or defaulted columns added at startup; PostgreSQL uses the migrations.
 
 ### Inventory and intelligent placement (`/api/v1/inventory`, `/api/v1/placement`)

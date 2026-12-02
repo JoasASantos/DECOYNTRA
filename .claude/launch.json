@@ -18,6 +18,12 @@
       "runtimeExecutable": "/opt/DECOYNTRA/scripts/dev_runtime.sh",
       "runtimeArgs": [],
       "port": 8081
+    },
+    {
+      "name": "controller",
+      "runtimeExecutable": "/opt/DECOYNTRA/scripts/dev_controller.sh",
+      "runtimeArgs": [],
+      "port": 8090
     }
   ]
 }

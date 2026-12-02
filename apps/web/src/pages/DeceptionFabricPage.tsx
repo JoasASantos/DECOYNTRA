@@ -1,5 +1,6 @@
 import { CoverageView } from "./CoverageView";
 import { HoneytokensView } from "./HoneytokensView";
+import { SensorSync } from "../components/SensorSync";
 import type { NavRoute } from "../routes";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -332,9 +333,12 @@ function LuresView() {
           title="Lures"
           description="Synthetic services in an isolated runtime with no outbound network and no real secrets. Anything that touches one is hostile."
           actions={
-            <Button onClick={() => setDrawer({ open: true })}>
-              <Plus className="h-4 w-4" /> New lure
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <SensorSync />
+              <Button onClick={() => setDrawer({ open: true })}>
+                <Plus className="h-4 w-4" /> New lure
+              </Button>
+            </div>
           }
         />
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

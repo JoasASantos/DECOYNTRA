@@ -37,6 +37,7 @@ const BRANDS = {
   teams: fromIconify("microsoft-teams"),
   microsoft_sentinel: fromIconify("microsoft-azure"),
   webhook: fromIconify("webhooks"),
+  aws: fromIconify("aws"),
   misp: fromFile("misp"),
   wazuh: fromFile("wazuh"),
   crowdstrike_falcon: fromFile("crowdstrike"),

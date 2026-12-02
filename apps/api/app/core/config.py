@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     connector_dispatch_mode: str = "background"
     # Durable outbox: retry failed deliveries with exponential backoff; 0 disables the in-process poller.
     connector_outbox_interval_seconds: float = 15.0
+    # How often the API re-pushes lures a sensor is missing or serves with stale settings (0 disables).
+    runtime_reconcile_interval_seconds: float = 30.0
+    # CloudTrail lookups for provider-native AWS honeytokens (0 disables). LookupEvents is rate limited: keep it slow.
+    aws_honeytoken_poll_seconds: float = 300.0
     connector_max_attempts: int = 6
     connector_retry_base_seconds: float = 30.0
 

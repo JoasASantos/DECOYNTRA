@@ -480,6 +480,7 @@ export interface Honeytoken {
   kind: HoneytokenKind;
   label: string;
   planted_in: string;
+  provider: "synthetic" | "aws";
   fields: Record<string, string> & { snippet?: string };
   status: HoneytokenStatus;
   lure_asset_id: string | null;

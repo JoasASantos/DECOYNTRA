@@ -29,7 +29,7 @@ from counter_agent import (
     should_engage,
     tarpit_delay_ms,
 )
-from deception_sdk import BUILTIN_TEMPLATES
+from deception_sdk import BUILTIN_TEMPLATES, route_digest
 from honeytokens import credential_fingerprints
 from event_schema import DeceptionEvent, EventCategory, Severity, redact_mapping
 from fastapi import FastAPI, Header, HTTPException, Request, Response
@@ -127,6 +127,15 @@ def register_route(payload: DeployedAssetRoute, x_controller_token: str | None =
     _verify_controller(x_controller_token)
     registry.register(payload)
     return {"registered": True, "asset_id": payload.asset_id, "endpoint_path": payload.endpoint_path}
+
+
+@app.get("/_internal/routes")
+def list_routes(x_controller_token: str | None = Header(default=None)):
+    """What this sensor serves, so the control plane can re-push lures after a restart or a missed update."""
+    _verify_controller(x_controller_token)
+    return [{"asset_id": r.asset_id, "tenant_id": r.tenant_id, "endpoint_path": r.endpoint_path,
+             "digest": route_digest(r.template_id, r.endpoint_path, r.counter_agent)}
+            for r in registry.assets_by_prefix.values()]
 
 
 @app.delete("/_internal/routes/{asset_id}")

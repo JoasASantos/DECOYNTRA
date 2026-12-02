@@ -44,7 +44,7 @@ import {
 
 // ------------------------------------------------------------------------------------------------ catalog
 type CatalogKind = "connector" | "wazuh";
-type Category = "SIEM" | "Notify and ticket" | "Block and enforce" | "Threat intel" | "Code";
+type Category = "SIEM" | "Notify and ticket" | "Block and enforce" | "Threat intel" | "Plant decoys";
 interface CatalogEntry {
   key: string;
   name: string;
@@ -53,7 +53,7 @@ interface CatalogEntry {
   blurb: string;
   kind: CatalogKind;
 }
-const CATEGORIES: Category[] = ["SIEM", "Notify and ticket", "Block and enforce", "Threat intel", "Code"];
+const CATEGORIES: Category[] = ["SIEM", "Notify and ticket", "Block and enforce", "Threat intel", "Plant decoys"];
 const CATALOG: CatalogEntry[] = [
   { key: "elastic", name: "Elastic Security", mark: "EL", category: "SIEM", blurb: "ECS alerts via _bulk", kind: "connector" },
   { key: "splunk_hec", name: "Splunk", mark: "SP", category: "SIEM", blurb: "HTTP Event Collector", kind: "connector" },
@@ -69,7 +69,8 @@ const CATALOG: CatalogEntry[] = [
   { key: "misp", name: "MISP", mark: "MI", category: "Threat intel", blurb: "Events and attributes", kind: "connector" },
   { key: "taxii_client", name: "TAXII collection", mark: "TX", category: "Threat intel", blurb: "OpenCTI, Sentinel TI", kind: "connector" },
   { key: "taxii_server", name: "DECOYNTRA TAXII", mark: "DX", category: "Threat intel", blurb: "Your TIP pulls from us", kind: "connector" },
-  { key: "github", name: "GitHub", mark: "GH", category: "Code", blurb: "Plant decoys via pull request", kind: "connector" },
+  { key: "github", name: "GitHub", mark: "GH", category: "Plant decoys", blurb: "Plant decoys via pull request", kind: "connector" },
+  { key: "aws", name: "AWS", mark: "AW", category: "Plant decoys", blurb: "Honeytoken keys watched by CloudTrail", kind: "connector" },
 ];
 const CATALOG_BY_KEY = Object.fromEntries(CATALOG.map((c) => [c.key, c]));
 
@@ -106,6 +107,10 @@ const FIELD: Record<string, { label: string; placeholder?: string; kind?: "numbe
   list_id: { label: "IP list ID", placeholder: "32-char hex" },
   api_token: { label: "API token" },
   owner: { label: "Organisation", placeholder: "acme" },
+  access_key_id: { label: "Access key ID", placeholder: "AKIA… (dedicated account)" },
+  secret_access_key: { label: "Secret access key" },
+  regions: { label: "Regions to watch", placeholder: "us-east-1, eu-west-1" },
+  user_path: { label: "IAM path", placeholder: "/decoyntra/" },
 };
 const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 

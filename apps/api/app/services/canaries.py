@@ -125,10 +125,15 @@ def honeytoken_status(row: CanaryToken, now: datetime | None = None) -> str:
     return "active"
 
 
+PRIVATE_FIELDS = {"connector_id", "last_checked_epoch", "seen_event_ids", "user_name"}
+
+
 def serialize_honeytoken(row: CanaryToken, lure_name: str | None = None) -> dict[str, Any]:
+    fields = json.loads(row.fields_json or "{}")
     return {
         "id": row.id, "kind": row.kind, "label": row.label, "planted_in": row.planted_in,
-        "fields": json.loads(row.fields_json or "{}"), "status": honeytoken_status(row),
+        "provider": fields.get("provider", "synthetic"),
+        "fields": {k: v for k, v in fields.items() if k not in PRIVATE_FIELDS}, "status": honeytoken_status(row),
         "lure_asset_id": row.asset_id, "lure_name": lure_name, "inventory_asset_id": row.inventory_asset_id,
         "issued_at": _utc(row.issued_at).isoformat() if row.issued_at else None,
         "expires_at": _utc(row.expires_at).isoformat() if row.expires_at else None,
