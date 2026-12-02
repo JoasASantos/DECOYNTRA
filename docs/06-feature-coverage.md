@@ -21,7 +21,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 13 | Cloud Deception | Partial | IMDS lure | AWS/Azure/GCP connectors, synthetic cloud resources, budgets |
 | 14 | AI & MCP Deception | Built (v0.1) | Decoy LLM API (OpenAI and Anthropic compatible) and JSON-RPC MCP server, intent capture, tool-call capture, steering into the maze, canaries in answers, AI-001/AI-002, session timeline, AI lure summary | Streaming responses, per-tenant tool catalogues, prompt-injection payload library |
 | 15 | Behavioral Detection Engine | Partial | Rules + behaviour-aware severity (tool ID alone is no longer critical), SENTINEL-BEHAV-001 | Sequence/anomaly models, rule tuning UI |
-| 16 | Autonomous Adversary Fingerprinting | Built (v0.1) | Signatures + behavioural classifier (LLM agent / scanner / scripted / human / inconclusive) with evidence, analyst feedback and agreement tracking | Calibration on benchmark data, learned model |
+| 16 | Autonomous Adversary Fingerprinting | Built (v0.1) | Signatures + behavioural classifier (LLM agent / scanner / scripted / human / inconclusive) with evidence, analyst feedback and agreement tracking | Real-data calibration as analyst labels accumulate |
 | 17 | Adversary Session Intelligence | Built | Session timeline, risk, export | Notes, link to cases |
 | 18 | Campaign Correlation | Partial | Canary replay links sessions | Similarity clustering, merge/split, hypotheses |
 | 19 | Moving Target Defense | Backend only | MORPH API | UI, rotation scheduling |
@@ -38,7 +38,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 30 | Intelligent Deception Placement | Built (v0.1) | Risk-weighted coverage with attack-path interception, greedy placement under a lure budget with reasons, one-click deploy, Deception fabric → Coverage | Learned weights from engagement data, autopilot placement |
 | 31 | Defensive Multi-Agent Orchestration | Built | CORTEX agents, tool scoping, budgets, run log | Enable/disable per agent, failure drill-down |
 | 32 | Security Decision Engine | Partial | Approvals with preconditions, rollback, policy reasons | Cross-module prioritisation, alternatives, feedback loop |
-| 33 | Adversarial Learning Engine | Missing | Telemetry + counter-agent data being collected | Versioned dataset export, model registry, evaluation |
+| 33 | Adversarial Learning Engine | Built (v0.1) | Anonymised versioned dataset snapshots (JSONL, sha256), learned behaviour model trained on analyst labels and benchmark ground truth, holdout evaluation against the heuristic, model registry with admin activation and retirement, live use with explanation | Learned placement weights, drift monitoring, scheduled retraining |
 | 34 | Defensive Playbook Automation | Missing | Connectors + approval gating as building blocks | Visual playbooks, triggers, simulation |
 | 35 | Autonomous Adversary Benchmark | Built (v0.1) | 5 ground-truth profiles × static / adaptive / adaptive+behaviour, seeded and stored, JSON export, Security validation → Benchmark | Real LLM-agent runs against the deployed sensor, more profiles |
 | 36 | Continuous Control Validation | Backend only | PROOF validation runs, benign probe | Control matrix UI, scheduling |

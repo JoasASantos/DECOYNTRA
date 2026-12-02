@@ -46,6 +46,9 @@ def refresh_profile(db: Session, tenant_id: str, session_id: str) -> dict[str, A
         .limit(500)
     ).all()
     profile = classify_session([_session_event(r) for r in rows])
+    from app.services.learning import apply_active  # local import: learning imports this module
+
+    profile = apply_active(db, tenant_id, profile)
     row = db.scalars(select(SessionProfile).where(SessionProfile.tenant_id == tenant_id, SessionProfile.session_id == session_id)).first()
     if row is None:
         row = SessionProfile(tenant_id=tenant_id, session_id=session_id, label=profile.label, model_version=profile.model_version)

@@ -392,3 +392,22 @@ def run_benchmark(seeds: int = 5) -> dict[str, Any]:
         "limitations": LIMITATIONS,
         "runs": runs,
     }
+
+
+def labelled_sessions(seeds: int = 8, seed_offset: int = 1000) -> list[dict[str, Any]]:
+    """Ground-truth sessions from the benchmark profiles, for training and evaluating behaviour models.
+
+    Every profile under every configuration, so the data covers engaged and non-engaged sensors. Seeds are offset
+    from the benchmark's own so a model is never trained on the exact runs the benchmark reports.
+    """
+    out: list[dict[str, Any]] = []
+    for p in PROFILES:
+        for cfg in CONFIGS:
+            for seed in range(seed_offset, seed_offset + seeds):
+                sensor = SimulatedSensor(CONFIGS[cfg]["counter_agent"])
+                sid = f"{p.id}-{cfg}-{seed}"
+                p.run(sensor, random.Random(f"{p.id}:{seed}"), sid)
+                prof = classify_session(sensor.sessions[sid])
+                out.append({"key": f"bench:{sid}", "features": prof.features, "label": p.truth,
+                            "heuristic_label": prof.label, "source": "benchmark", "profile": p.id, "config": cfg})
+    return out

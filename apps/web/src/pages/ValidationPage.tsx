@@ -6,6 +6,7 @@ import { formatDateTime, timeAgo } from "../lib/time";
 import type { NavRoute } from "../routes";
 import { Badge, Button, Card, CardHeader, EmptyState, Segmented, Select, Skeleton, cn } from "../components/ui/primitives";
 import { FrictionPage } from "./OperationsPages";
+import { LearningTab } from "./LearningTab";
 
 type Agg = Record<string, number | null>;
 interface BenchRun {
@@ -312,7 +313,7 @@ function BenchmarkTab() {
 }
 
 export function ValidationPage({ onNavigate }: { onNavigate: (r: NavRoute) => void }) {
-  const [tab, setTab] = useState<"benchmark" | "friction">("benchmark");
+  const [tab, setTab] = useState<"benchmark" | "learning" | "friction">("benchmark");
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -322,6 +323,7 @@ export function ValidationPage({ onNavigate }: { onNavigate: (r: NavRoute) => vo
           onChange={setTab}
           options={[
             { value: "benchmark", label: "Benchmark" },
+            { value: "learning", label: "Learning" },
             { value: "friction", label: "Friction index" },
           ]}
         />
@@ -329,7 +331,7 @@ export function ValidationPage({ onNavigate }: { onNavigate: (r: NavRoute) => vo
           Open report
         </Button>
       </div>
-      {tab === "benchmark" ? <BenchmarkTab /> : <FrictionPage />}
+      {tab === "benchmark" ? <BenchmarkTab /> : tab === "learning" ? <LearningTab /> : <FrictionPage />}
     </div>
   );
 }

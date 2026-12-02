@@ -103,6 +103,14 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - Tables (RLS, migration 0009): `autopilot_policies` (one per tenant), `autopilot_decisions` (applied | would_apply | skipped | kept | auto_reverted, with reason, alert and adaptation).
 - `GET /autopilot` (policy, eligible changes, 24 h stats, recent decisions; also settles finished measurements), `PUT /autopilot/policy` (administrators only, audited `autopilot.policy.updated`). Decisions are pushed on the WebSocket as `{"type": "autopilot"}`.
 
+### Adversarial learning (`/api/v1/learning`)
+
+- `modules/learning` (pure Python): multinomial logistic regression over 16 standardised behaviour features (signatures excluded on purpose, so the model learns behaviour), class-balanced, L2, deterministic. Deterministic holdout split by session key. Candidates are compared with the heuristic on the same holdout; abstaining counts as a miss. Recommended only with macro-F1 at least +0.02 over the heuristic, on analyst-labelled holdout when there is one (≥ 8 sessions), else on benchmark sessions with an explicit caveat. Training needs ≥ 5 examples per class.
+- Training data: analyst-labelled sessions (heuristic re-run on their events for a fair comparison) plus, optionally, benchmark ground-truth sessions (`proof.benchmark.labelled_sessions`, offset seeds, weight 0.5).
+- Tables (RLS, migration 0012): `dataset_snapshots` (version `ds-YYYYMMDD-n`, schema 1.0, rows, label counts, sha256, JSON Lines content) and `model_versions` (behavior-lr-n, candidate | active | retired, weights, evaluation with confusion matrices, training sources, recommendation).
+- Dataset rows are anonymised: HMAC-hashed session key, day-truncated first seen, behaviour features, label and its source, model label/version, and outcomes (engaged, time burned, maze, links followed, canaries, signature tier, prompt intents, MCP tools). No addresses, user agents, paths, prompts or raw session ids.
+- `GET /learning`, `POST /learning/datasets`, `GET /learning/datasets/{id}/export` (JSONL, `X-Content-SHA256`), `POST /learning/models` (train), `GET /learning/models/{id}` (full evaluation and weights), `POST /learning/models/{id}/activate|retire` (administrators, audited). The active model replaces the heuristic verdict in live classification; the heuristic evidence stays, with a first line naming the model, its drivers and what the heuristic said.
+
 ### AI lures (LLM API and MCP server)
 
 - `packages/deception-sdk/ai_lures.py`, answered by the sensor; never calls a model or runs anything.
