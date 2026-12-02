@@ -184,6 +184,8 @@ function Response({ a, onNavigate }: { a: Agent; onNavigate?: (r: NavRoute) => v
   const conns = useQuery({ queryKey: ["connectors"], queryFn: () => apiFetch<Array<{ id: string; name: string; connector_type: string; enabled: boolean }>>("/connectors") });
   const targets = (conns.data ?? []).filter((c) => ENFORCE.has(c.connector_type) && c.enabled);
   const [picked, setPicked] = useState<string[]>([]);
+  const auto = useQuery({ queryKey: ["autopilot"], queryFn: () => apiFetch<{ policy: { mode: string; contain: { enabled: boolean; on_canary_reuse: boolean; on_honeytoken: boolean; after_engaged_minutes: number } } }>("/autopilot") });
+  const cp = auto.data?.policy;
   const chosen = picked.length ? picked : targets.map((t) => t.id);
   const contain = useMutation({
     mutationFn: () => apiFetch<{ ok: boolean; results: Array<{ name?: string; ok: boolean; detail: string }> }>(
@@ -201,6 +203,13 @@ function Response({ a, onNavigate }: { a: Agent; onNavigate?: (r: NavRoute) => v
         Blocking tells the agent it was caught, so DECOYNTRA engages first: every minute it spends in the lures is intel for you and cost for it.
         Contain when you have what you need, or at once if it reused stolen bait.
       </p>
+      {cp && (
+        <p className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-3">
+          {cp.contain.enabled && cp.mode !== "off"
+            ? `Automatic containment is ${cp.mode === "auto" ? "on" : "in dry run"}: ${[cp.contain.on_canary_reuse && "on bait reuse", cp.contain.on_honeytoken && "on honeytoken use", cp.contain.after_engaged_minutes > 0 && `after ${cp.contain.after_engaged_minutes} min of engagement`].filter(Boolean).join(", ")}.`
+            : "Automatic containment is off. Turn it on in the autopilot policy (Adaptive deception) to contain on proof of theft."}
+        </p>
+      )}
       {a.status === "contained" ? (
         <p className="rounded-[var(--radius-inner)] border border-[var(--ok)]/40 p-3 text-[var(--ok)]">Contained: its {a.addresses.length} address(es) are on your block list.</p>
       ) : targets.length === 0 ? (

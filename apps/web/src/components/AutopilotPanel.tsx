@@ -6,7 +6,7 @@ import { PendingChangeNote, announceIfRequested } from "./ChangeRequests";
 import { timeAgo } from "../lib/time";
 import { toast } from "../lib/toast";
 import type { AutopilotDecisionKind, AutopilotMode, AutopilotPolicy, AutopilotState, DeceptionAsset } from "../types";
-import { Badge, type BadgeVariant, Button, Card, ConfirmDialog, Field, Input, Modal, Segmented, Select, Skeleton, cn } from "./ui/primitives";
+import { Badge, type BadgeVariant, Button, Card, ConfirmDialog, Field, Input, Modal, Segmented, Select, Skeleton, Textarea, cn } from "./ui/primitives";
 
 const MODES: Array<{ value: AutopilotMode; label: string }> = [
   { value: "off", label: "Off" },
@@ -66,6 +66,7 @@ export function AutopilotPanel({ assets }: { assets: DeceptionAsset[] }) {
     `1 change per lure per ${policy.cooldown_hours} h`,
     `${stats.applied_24h}/${policy.daily_budget} today`,
     policy.auto_revert_on_worse ? "reverts if worse" : "no auto-revert",
+    policy.contain.enabled ? "contains agents" : "never blocks",
   ];
 
   return (
@@ -129,6 +130,7 @@ export function AutopilotPanel({ assets }: { assets: DeceptionAsset[] }) {
         {policy.allowed.length === 1 ? "" : "s"}, at most one per lure every {policy.cooldown_hours} h and {policy.daily_budget} a day.
         Each change is measured and {policy.auto_revert_on_worse ? "reverted automatically if it makes things worse" : "kept even if measured as worse"}.
         Changes an operator reverted are never re-applied.
+        {policy.contain.enabled && ` Agents are also contained automatically (${[policy.contain.on_canary_reuse && "bait reuse", policy.contain.on_honeytoken && "honeytoken use", policy.contain.after_engaged_minutes > 0 && `${policy.contain.after_engaged_minutes} min of engagement`].filter(Boolean).join(", ")}).`}
       </ConfirmDialog>
 
       {editing && (
@@ -151,6 +153,11 @@ function PolicyModal({
 }) {
   const [p, setP] = useState<Editable>(editable(policy));
   useEffect(() => setP(editable(policy)), [policy]);
+  const conns = useQuery({ queryKey: ["connectors"], queryFn: () => apiFetch<Array<{ id: string; name: string; connector_type: string }>>("/connectors") });
+  const enforcers = (conns.data ?? []).filter((c) => c.connector_type === "cloudflare" || c.connector_type === "crowdstrike_falcon");
+  const c = p.contain;
+  const setC = (patch: Partial<typeof c>) => setP({ ...p, contain: { ...c, ...patch } });
+  const [allowText, setAllowText] = useState(policy.contain.allowlist.join("\n"));
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const num = (k: keyof Editable) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setP({ ...p, [k]: Number(e.target.value) });
 
@@ -163,7 +170,8 @@ function PolicyModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => onSave(p)} disabled={busy || p.allowed.length === 0}>Save policy</Button>
+          <Button onClick={() => onSave({ ...p, contain: { ...c, allowlist: allowText.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean) } })}
+            disabled={busy || p.allowed.length === 0 || (c.enabled && c.connector_ids.length === 0)}>Save policy</Button>
         </>
       }
     >
@@ -213,6 +221,46 @@ function PolicyModal({
             </div>
           </fieldset>
         )}
+        <fieldset className="rounded-[var(--radius-inner)] border border-[var(--border-subtle)] p-3">
+          <label className="flex items-center gap-2 text-[13px] font-medium">
+            <input type="checkbox" checked={c.enabled} onChange={(e) => setC({ enabled: e.target.checked })} />
+            Contain agents automatically
+          </label>
+          <p className="mt-1 text-[12px] text-[var(--text-muted)]">Blocks an agent's addresses at the edge or EDR. Engaging first keeps the intel coming; contain on proof of theft.</p>
+          {c.enabled && (
+            <div className="mt-3 space-y-3">
+              <div className="space-y-1.5 text-[13px]">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={c.on_canary_reuse} onChange={(e) => setC({ on_canary_reuse: e.target.checked })} />At once when stolen bait is reused</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={c.on_honeytoken} onChange={(e) => setC({ on_honeytoken: e.target.checked })} />At once when a planted honeytoken is used</label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Also after engaging for">
+                  <Select value={c.after_engaged_minutes} onChange={(e) => setC({ after_engaged_minutes: Number(e.target.value) })}>
+                    <option value={0}>Never (keep deceiving)</option>
+                    {[15, 30, 60, 240].map((m) => <option key={m} value={m}>{m >= 60 ? `${m / 60} h` : `${m} min`}</option>)}
+                  </Select>
+                </Field>
+                <Field label="At most per day"><Input type="number" min={1} max={200} value={c.daily_cap} onChange={(e) => setC({ daily_cap: Number(e.target.value) || 1 })} /></Field>
+              </div>
+              <div>
+                <div className="mb-1 text-[12.5px] font-medium">Block on</div>
+                {enforcers.length === 0 ? <p className="text-[12.5px] text-[var(--heat-2)]">Connect Cloudflare or CrowdStrike Falcon under Integrations first.</p> : enforcers.map((x) => (
+                  <label key={x.id} className="flex items-center gap-2 text-[13px]">
+                    <input type="checkbox" checked={c.connector_ids.includes(x.id)} onChange={() => setC({ connector_ids: toggle(c.connector_ids, x.id) })} />
+                    {x.name} <span className="text-[var(--text-muted)]">({x.connector_type === "cloudflare" ? "edge block list" : "EDR IOCs"})</span>
+                  </label>
+                ))}
+              </div>
+              <Field label="Never block (addresses or networks, one per line)" hint="Your offices, NAT, partners, scanners you hired.">
+                <Textarea rows={3} value={allowText} onChange={(e) => setAllowText(e.target.value)} placeholder="203.0.113.0/24" className="font-mono text-[12px]" />
+              </Field>
+              <label className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={c.block_non_global} onChange={(e) => setC({ block_non_global: e.target.checked })} />
+                Also block internal and reserved addresses (off: only public addresses are blocked)
+              </label>
+            </div>
+          )}
+        </fieldset>
       </div>
     </Modal>
   );

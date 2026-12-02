@@ -22,7 +22,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import AutopilotDecision, AutopilotPolicy, DeceptionAdaptation, DeceptionAsset
+from app.db.models import AutopilotDecision, AutopilotPolicy, DeceptionAdaptation, DeceptionAsset, DeceptionEventRecord
 from app.services.adaptation import recommend
 from app.services.adaptation_measure import apply_counter_agent, measure, revert
 from app.services.audit import record_audit_event
@@ -42,7 +42,12 @@ DEFAULTS: dict[str, Any] = {
     "auto_revert_on_worse": True,
     "window_hours": 24,
     "excluded_asset_ids": [],
+    # Automatic containment of offensive agents (edge block list / EDR IOCs). Off until enabled.
+    "contain": {"enabled": False, "on_canary_reuse": True, "on_honeytoken": True, "after_engaged_minutes": 0,
+                "connector_ids": [], "allowlist": [], "block_non_global": False, "daily_cap": 10},
 }
+LABELS = {**ELIGIBLE, "contain-agent": "Contain an offensive agent"}
+CONTAIN_RULES = {"SENTINEL-CANARY-001": "on_canary_reuse", "SENTINEL-CANARY-002": "on_honeytoken", "SENTINEL-CANARY-004": "on_honeytoken"}
 SKIP_DEDUP = timedelta(hours=1)  # one identical "skipped" record per lure, recommendation and reason per hour
 
 
@@ -52,7 +57,8 @@ def _utc(dt: datetime) -> datetime:
 
 def load_policy(db: Session, tenant_id: str) -> dict[str, Any]:
     row = db.get(AutopilotPolicy, tenant_id)
-    cfg = {**DEFAULTS, **(json.loads(row.config_json or "{}") if row else {})}
+    stored = json.loads(row.config_json or "{}") if row else {}
+    cfg = {**DEFAULTS, **stored, "contain": {**DEFAULTS["contain"], **(stored.get("contain") or {})}}
     return {"mode": row.mode if row else "off", **cfg,
             "updated_by": row.updated_by if row else None,
             "updated_at": _utc(row.updated_at).isoformat() if row else None}
@@ -63,6 +69,8 @@ def save_policy(db: Session, tenant_id: str, actor_id: str, actor_role: str, mod
     previous = load_policy(db, tenant_id)
     clean = {k: config[k] for k in DEFAULTS if k in config}
     clean["allowed"] = [r for r in clean.get("allowed", DEFAULTS["allowed"]) if r in ELIGIBLE]
+    clean["contain"] = {**DEFAULTS["contain"], **{k: v for k, v in (config.get("contain") or previous["contain"]).items()
+                                                  if k in DEFAULTS["contain"]}}
     if row is None:
         row = AutopilotPolicy(tenant_id=tenant_id)
         db.add(row)
@@ -186,7 +194,7 @@ async def enforce_guardrails(db: Session, tenant_id: str, now: datetime | None =
 
 def serialize_decision(d: AutopilotDecision, asset_name: str | None) -> dict[str, Any]:
     return {"id": d.id, "asset_id": d.asset_id, "asset_name": asset_name, "alert_id": d.alert_id,
-            "recommendation_id": d.recommendation_id, "recommendation": ELIGIBLE.get(d.recommendation_id, d.recommendation_id),
+            "recommendation_id": d.recommendation_id, "recommendation": LABELS.get(d.recommendation_id, d.recommendation_id),
             "decision": d.decision, "reason": d.reason, "adaptation_id": d.adaptation_id,
             "created_at": _utc(d.created_at).isoformat()}
 
@@ -199,3 +207,82 @@ def stats(db: Session, tenant_id: str) -> dict[str, Any]:
         DeceptionAdaptation.tenant_id == tenant_id, DeceptionAdaptation.source == "auto",
         DeceptionAdaptation.applied_at >= since)) or 0
     return {"last_24h": {k: v for k, v in rows}, "applied_24h": applied_24h}
+
+
+
+# ------------------------------------------------------------------------------------------------ containment
+async def _contain_agent(db: Session, tenant_id: str, policy: dict[str, Any], agent: dict[str, Any], asset_id: str,
+                         trigger: str, alert_id: str | None = None) -> AutopilotDecision | None:
+    from app.db.models import ContainmentAction
+    from app.services import agents_view
+
+    c = policy["contain"]
+    if agent["status"] == "contained":
+        return None
+    today = db.scalar(select(func.count(ContainmentAction.id)).where(
+        ContainmentAction.tenant_id == tenant_id, ContainmentAction.created_by == ACTOR,
+        ContainmentAction.created_at >= datetime.now(timezone.utc) - timedelta(hours=24))) or 0
+    if today >= int(c["daily_cap"]):
+        return _record(db, tenant_id, asset_id, "contain-agent", "skipped",
+                       f"Daily containment cap of {c['daily_cap']} reached; {agent['name']} was not contained.", alert_id)
+    addresses, kept = agents_view.blockable(agent["addresses"], c["allowlist"], bool(c["block_non_global"]))
+    if not addresses:
+        return _record(db, tenant_id, asset_id, "contain-agent", "skipped",
+                       f"{agent['name']}: no public address to block ({len(kept)} internal or allowlisted).", alert_id)
+    if not c["connector_ids"]:
+        return _record(db, tenant_id, asset_id, "contain-agent", "skipped",
+                       "No enforcement connector chosen in the containment policy.", alert_id)
+    if policy["mode"] == "dry_run":
+        return _record(db, tenant_id, asset_id, "contain-agent", "would_apply",
+                       f"Dry run: would block {len(addresses)} address(es) of {agent['name']} ({trigger}).", alert_id)
+    res = await agents_view.contain(db, tenant_id, agent, addresses, c["connector_ids"], ACTOR)
+    record_audit_event(db, tenant_id=tenant_id, actor_id=ACTOR, actor_role=ACTOR_ROLE,
+                       action="agent.contained" if res["ok"] else "agent.contain_failed", resource_type="offensive_agent",
+                       resource_id=agent["key"], details={"trigger": trigger, "addresses": addresses, "kept": kept, "results": res["results"]})
+    targets = ", ".join(r.get("name", "?") for r in res["results"] if r["ok"]) or "no connector"
+    return _record(db, tenant_id, asset_id, "contain-agent", "applied" if res["ok"] else "skipped",
+                   (f"Contained {agent['name']} after {trigger}: {len(addresses)} address(es) blocked on {targets}."
+                    if res["ok"] else f"Containment of {agent['name']} failed: "
+                    + "; ".join(f"{r.get('name', 'connector')}: {r['detail']}" for r in res["results"])), alert_id)
+
+
+async def on_alert_contain(db: Session, tenant_id: str, alert: dict[str, Any], asset: DeceptionAsset) -> list[dict[str, Any]]:
+    """Contain at once when bait is reused or a honeytoken is used (proof of theft), if the policy says so."""
+    from app.services import agents_view
+
+    policy = load_policy(db, tenant_id)
+    c = policy["contain"]
+    flag = CONTAIN_RULES.get(alert.get("rule_id", ""))
+    if policy["mode"] == "off" or not c["enabled"] or not flag or not c[flag]:
+        return []
+    key = alert.get("agent_framework") or agents_view.agent_key_for_session(db, tenant_id, alert["session_id"])
+    agent = next((a for a in agents_view.agents(db, tenant_id, 30) if a["key"] == key), None)
+    if agent is None:
+        return []
+    trigger = "stolen bait was reused" if flag == "on_canary_reuse" else "a planted honeytoken was used"
+    d = await _contain_agent(db, tenant_id, policy, agent, asset.id, trigger, alert.get("id"))
+    return [serialize_decision(d, asset.name)] if d else []
+
+
+async def contain_after_engagement(db: Session, tenant_id: str, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Engage first, contain later: block agents still active after N minutes of engagement."""
+    from app.services import agents_view
+
+    policy = load_policy(db, tenant_id)
+    c = policy["contain"]
+    minutes = int(c["after_engaged_minutes"] or 0)
+    if policy["mode"] == "off" or not c["enabled"] or minutes <= 0:
+        return []
+    now = now or datetime.now(timezone.utc)
+    out = []
+    for agent in agents_view.agents(db, tenant_id, 30, now):
+        if agent["status"] != "active" or not agent["did"]["engaged_sessions"]:
+            continue
+        if datetime.fromisoformat(agent["first_seen"]) > now - timedelta(minutes=minutes):
+            continue
+        asset_id = db.scalar(select(DeceptionEventRecord.asset_id).where(
+            DeceptionEventRecord.tenant_id == tenant_id, DeceptionEventRecord.session_id == agent["latest_session"]).limit(1))
+        d = await _contain_agent(db, tenant_id, policy, agent, asset_id, f"{minutes} minutes of engagement")
+        if d:
+            out.append(serialize_decision(d, None))
+    return out

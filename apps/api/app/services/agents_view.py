@@ -14,6 +14,7 @@ DECOYNTRA's stance against autonomous agents, in five stages:
 
 from __future__ import annotations
 
+import ipaddress
 import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -60,9 +61,12 @@ def agents(db: Session, tenant_id: str, days: int = 30, now: datetime | None = N
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=days)
     E, A = DeceptionEventRecord, SentinelAlert
-    contained = defaultdict(list)
+    from app.services.autopilot import load_policy
+
+    contain_policy = load_policy(db, tenant_id)["contain"]
+    blocked_by_agent: dict[str, set[str]] = defaultdict(set)
     for c in db.scalars(select(ContainmentAction).where(ContainmentAction.tenant_id == tenant_id, ContainmentAction.ok.is_(True))):
-        contained[c.agent_key].append(c)
+        blocked_by_agent[c.agent_key].update(json.loads(c.addresses_json))
     out = []
     for key, sessions in _agent_sessions(db, tenant_id, since).items():
         sids = list(sessions)
@@ -91,8 +95,12 @@ def agents(db: Session, tenant_id: str, days: int = 30, now: datetime | None = N
             tried.append("Called decoy MCP tools")
         honeytoken = any(r in ("SENTINEL-CANARY-002", "SENTINEL-CANARY-004") for _, r, _ in alerts)
         first, last = _utc(first), _utc(last)
-        blocked = {ip for c in contained.get(key, []) if _utc(c.created_at) >= last for ip in json.loads(c.addresses_json)}
-        status = "contained" if ips and set(ips) <= blocked else ("active" if now - last <= ACTIVE_WINDOW else "quiet")
+        # Contained: every address it used is blocked, or is one the policy never blocks (internal or allowlisted).
+        # A new public address after containment makes it active again.
+        blocked = blocked_by_agent.get(key, set())
+        _, never = blockable(ips, contain_policy["allowlist"], bool(contain_policy["block_non_global"]))
+        handled = blocked | set(never)
+        status = "contained" if blocked and set(ips) <= handled else ("active" if now - last <= ACTIVE_WINDOW else "quiet")
         burned_s = round(int(burned or 0) / 1000, 1)
         if status == "contained":
             advice = "Contained at the edge. Lures stay engaged to catch it if it comes back from new addresses."
@@ -147,3 +155,66 @@ def defense(db: Session, tenant_id: str, days: int = 30) -> dict[str, Any]:
                     "awaiting": sum(1 for r in rows if r["status"] != "contained" and (r["did"]["canary_reuses"] or r["honeytoken_used"]))},
         "fix": {"exposed_locations": int(honeytokens_used)},
     }
+
+
+def agent_key_for_session(db: Session, tenant_id: str, session_id: str) -> str:
+    fw = db.scalar(select(SentinelAlert.agent_framework).where(SentinelAlert.tenant_id == tenant_id, SentinelAlert.session_id == session_id,
+                                                               SentinelAlert.agent_framework.is_not(None)).limit(1))
+    return fw or UNATTRIBUTED
+
+
+def blockable(addresses: list[str], allowlist: list[str], block_non_global: bool) -> tuple[list[str], list[str]]:
+    """Split addresses into (to block, kept) using the allowlist and, by default, never blocking non-public addresses."""
+    nets = []
+    for cidr in allowlist:
+        try:
+            nets.append(ipaddress.ip_network(cidr, strict=False))
+        except ValueError:
+            continue
+    block, keep = [], []
+    for a in addresses:
+        try:
+            ip = ipaddress.ip_address(a)
+        except ValueError:
+            keep.append(a)
+            continue
+        if any(ip in n for n in nets) or (not block_non_global and not ip.is_global):
+            keep.append(a)
+        else:
+            block.append(a)
+    return block, keep
+
+
+async def contain(db: Session, tenant_id: str, agent: dict[str, Any], addresses: list[str], connector_ids: list[str],
+                  actor_id: str) -> dict[str, Any]:
+    """Push addresses as STIX indicators to enforcement connectors and record the containment."""
+    from agent_stix import tenant_indicators_to_stix
+
+    from app.db.models import IntegrationConnector
+    from app.services.connector_dispatch import instantiate, record_result, run_safely
+
+    objects = tenant_indicators_to_stix(tenant_id, [
+        {"indicator_type": "ipv6" if ":" in ip else "ipv4", "value": ip, "confidence": 0.95, "source": "deception",
+         "notes": f"Offensive AI agent {agent['name']} attacked DECOYNTRA lures"} for ip in addresses])
+    results = []
+    for cid in connector_ids:
+        row = db.scalars(select(IntegrationConnector).where(IntegrationConnector.id == cid, IntegrationConnector.tenant_id == tenant_id)).first()
+        if row is None or not row.enabled:
+            results.append({"connector_id": cid, "ok": False, "detail": "connector not found or paused"})
+            continue
+        inst = instantiate(row)
+        if "push_indicators" not in inst.capabilities:
+            results.append({"connector_id": cid, "name": row.name, "ok": False, "detail": "connector cannot enforce blocks"})
+            continue
+
+        async def push(inst=inst):
+            return await inst.push_indicators(objects)
+
+        result, error = await run_safely(push)
+        record_result(db, row, result, error)
+        results.append({"connector_id": cid, "name": row.name, "ok": bool(result and result.ok), "detail": (result.detail if result else error) or ""})
+    ok = any(r["ok"] for r in results)
+    db.add(ContainmentAction(tenant_id=tenant_id, agent_key=agent["key"], addresses_json=json.dumps(addresses),
+                             results_json=json.dumps(results), ok=ok, created_by=actor_id))
+    db.flush()
+    return {"ok": ok, "addresses": addresses, "results": results}

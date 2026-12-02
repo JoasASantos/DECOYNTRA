@@ -302,6 +302,8 @@ async def _run_autopilot(db: Session, tenant_id: str, alert: dict[str, Any] | No
     """Let the autopilot react to the detection and settle finished measurements. Never breaks ingestion."""
     try:
         decisions = await autopilot.on_alert(db, tenant_id, alert, behavior, asset) if alert else []
+        decisions += await autopilot.on_alert_contain(db, tenant_id, alert, asset) if alert else []
+        decisions += await autopilot.contain_after_engagement(db, tenant_id)
         decisions += await autopilot.enforce_guardrails(db, tenant_id)
         db.commit()
     except Exception:  # noqa: BLE001 - the event is already stored; autopilot failures are logged, not raised

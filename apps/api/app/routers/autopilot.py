@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,30 @@ from app.services import autopilot, change_requests
 router = APIRouter(prefix="/autopilot", tags=["Adaptive deception"])
 
 
+class ContainPolicy(BaseModel):
+    enabled: bool = False
+    on_canary_reuse: bool = True
+    on_honeytoken: bool = True
+    after_engaged_minutes: int = Field(default=0, ge=0, le=24 * 60)
+    connector_ids: list[str] = Field(default_factory=list, max_length=5)
+    allowlist: list[str] = Field(default_factory=list, max_length=200)
+    block_non_global: bool = False
+    daily_cap: int = Field(default=10, ge=1, le=200)
+
+    @field_validator("allowlist")
+    @classmethod
+    def _cidrs(cls, v: list[str]) -> list[str]:
+        import ipaddress
+
+        out = []
+        for c in v:
+            try:
+                out.append(str(ipaddress.ip_network(c.strip(), strict=False)))
+            except ValueError as exc:
+                raise ValueError(f"'{c}' is not an address or network") from exc
+        return out
+
+
 class PolicyUpdate(BaseModel):
     mode: Literal["off", "dry_run", "auto"]
     allowed: list[str] = Field(default_factory=lambda: list(autopilot.DEFAULTS["allowed"]), max_length=10)
@@ -26,6 +50,7 @@ class PolicyUpdate(BaseModel):
     auto_revert_on_worse: bool = True
     window_hours: int = Field(default=24, ge=1, le=24 * 14)
     excluded_asset_ids: list[str] = Field(default_factory=list, max_length=500)
+    contain: ContainPolicy | None = None
 
 
 def _names(db: Session, tenant_id: str) -> dict[str, str]:
@@ -66,10 +91,18 @@ def update_policy(
     mode = data.pop("mode")
     known = set(_names(db, principal.tenant_id))
     data["excluded_asset_ids"] = [a for a in data["excluded_asset_ids"] if a in known]
+    if data.get("contain") is None:
+        data.pop("contain", None)  # keep the stored containment policy
+    else:
+        from app.db.models import IntegrationConnector
+
+        ours = set(db.scalars(select(IntegrationConnector.id).where(IntegrationConnector.tenant_id == principal.tenant_id)))
+        data["contain"]["connector_ids"] = [c for c in data["contain"]["connector_ids"] if c in ours]
     if mode == "auto":  # changes without a human in the loop: four-eyes when the platform quorum is above 1
         cr = change_requests.gate(db, principal, "autopilot_auto", "autopilot", {"mode": mode, "config": data},
                                   f"Autopilot to auto: {len(data['allowed'])} change types, confidence ≥ {round(data['min_confidence'] * 100)}%, "
-                                  f"{data['daily_budget']}/day")
+                                  f"{data['daily_budget']}/day"
+                                  + (", contains agents automatically" if (data.get("contain") or autopilot.load_policy(db, principal.tenant_id)["contain"])["enabled"] else ""))
         if cr is not None:
             db.commit()
             response.status_code = 202

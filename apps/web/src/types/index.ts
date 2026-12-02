@@ -399,8 +399,20 @@ export interface AutopilotPolicy {
   auto_revert_on_worse: boolean;
   window_hours: number;
   excluded_asset_ids: string[];
+  contain: ContainPolicy;
   updated_by: string | null;
   updated_at: string | null;
+}
+
+export interface ContainPolicy {
+  enabled: boolean;
+  on_canary_reuse: boolean;
+  on_honeytoken: boolean;
+  after_engaged_minutes: number;
+  connector_ids: string[];
+  allowlist: string[];
+  block_non_global: boolean;
+  daily_cap: number;
 }
 
 export interface AutopilotDecision {
