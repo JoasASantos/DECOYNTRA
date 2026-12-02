@@ -19,6 +19,8 @@ from app.db.models import DeceptionAsset, DeceptionCampaign, DeceptionEventRecor
 from app.db.session import set_tenant_rls_context
 from app.services import autopilot
 from app.services.audit import record_audit_event
+from app.services.event_derive import apply as apply_derived
+from app.services.event_derive import backfill as backfill_derived  # noqa: F401  (re-export for scripts)
 from app.services.behavior_profiles import refresh_profile
 from app.services.canaries import register_issued, resolve_fingerprints, resolve_hits
 from app.services.connector_dispatch import dispatch_alert
@@ -83,17 +85,13 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
         return {"status": "duplicate", "event_id": existing.event_id, "alert_id": None}
 
     # Session statistics prior to insertion
-    session_events = db.scalars(
-        select(DeceptionEventRecord).where(
-            DeceptionEventRecord.tenant_id == event.tenant_id,
-            DeceptionEventRecord.session_id == event.session_id,
-        )
-    ).all()
-    session_count = len(session_events) + 1
-    distinct_paths = {
-        str(json.loads(ev.redacted_payload_json).get("path", "/")) for ev in session_events
-    }
-    distinct_paths.add(str(event.redacted_payload.get("path", "/")))
+    prior, prior_paths, seen_path = db.execute(
+        select(func.count(DeceptionEventRecord.id), func.count(func.distinct(DeceptionEventRecord.req_path)),
+               func.count(DeceptionEventRecord.id).filter(DeceptionEventRecord.req_path == str(event.redacted_payload.get("path", "/"))[:255]))
+        .where(DeceptionEventRecord.tenant_id == event.tenant_id, DeceptionEventRecord.session_id == event.session_id)
+    ).one()
+    session_count = prior + 1
+    distinct_path_count = prior_paths + (0 if seen_path else 1)
 
     agent_hits = resolve_agent_signatures(event)
     verdict = attribute(agent_hits)
@@ -134,6 +132,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
         occurred_at=event.timestamp,
         ingested_at=datetime.now(timezone.utc),
     )
+    apply_derived(record)
     db.add(record)
     db.flush()
     behavior = refresh_profile(db, event.tenant_id, event.session_id)
@@ -148,7 +147,7 @@ async def process_sanitized_event(db: Session, raw_event: DeceptionEvent) -> dic
     finding = sentinel_engine.evaluate_event(
         event,
         session_event_count=session_count,
-        distinct_paths_in_session=len(distinct_paths),
+        distinct_paths_in_session=distinct_path_count,
         agent_hits=[h.to_dict() for h in agent_hits],
         agent_verdict=verdict.to_dict(),
         canary_reuse=canary_reuse,

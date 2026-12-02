@@ -132,6 +132,12 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 - `GET /sentinel/sessions/{id}/timeline` (ordered steps: http, llm, mcp, with tactics, tarpit, canaries, followed links), `GET /intel/ai-lures/summary` (tools called, prompt intents, MCP clients, tools agents declared, recent sessions).
 - `scripts/simulate_agent_attack.py --ai` plays an agent against both lures on local dev.
 
+### Scale: derived columns and SQL aggregation
+
+- At ingest, the fields that measurements and summaries need are copied from the payload into indexed columns of `deception_events` (`ca_engaged`, `ca_delay_ms`, `ca_maze`, `ca_followed`, `ca_canaries`, `canary_reused`, `best_tier`, `ai_kind`, `ai_method`, `ai_label`, `ai_client`, `req_path`, `derived_version`; migration 0015, which also backfills existing rows; local SQLite backfills at startup). Indexes: (tenant, asset, time), (tenant, session, time), (tenant, time), (tenant, ai_kind, ai_label), (tenant, ca_engaged), and alerts (tenant, asset, time).
+- Adaptation measurement, the counter-agent summary, the AI lure summary and per-event session statistics aggregate in SQL instead of parsing JSON per row. Finished measurements (window closed or reverted) are stored in `deception_adaptations.measurement_json` and reused. The AI lure summary now covers all events (it used to read only the last 5,000).
+- `scripts/perf_measurements.py` seeds N events into a throwaway database and times these paths. 100,000 events, 20 adaptations: list of adaptations 17.9 s → 2.2 s on first computation on PostgreSQL (3.3 s SQLite), then served from cache; counter-agent summary 77 ms; AI lure summary 84 ms (PostgreSQL). Results are identical on both databases.
+
 ### Sensor identity (`/api/v1/sensors`, ingest)
 
 - Enrolled sensors (table `sensors`, RLS, migration 0014) belong to one tenant. Enrolment returns `SENSOR_ID` (`sns_…`) and a secret once; the secret is stored encrypted (same box as connector secrets).

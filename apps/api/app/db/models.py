@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Index, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.sql.expression import false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -103,7 +104,14 @@ class DeceptionAsset(Base):
 
 class DeceptionEventRecord(Base):
     __tablename__ = "deception_events"
-    __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key", name="uq_event_tenant_idempotency"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_event_tenant_idempotency"),
+        Index("ix_events_tenant_asset_time", "tenant_id", "asset_id", "occurred_at"),
+        Index("ix_events_tenant_session_time", "tenant_id", "session_id", "occurred_at"),
+        Index("ix_events_tenant_time", "tenant_id", "occurred_at"),
+        Index("ix_events_tenant_ai", "tenant_id", "ai_kind", "ai_label"),
+        Index("ix_events_tenant_engaged", "tenant_id", "ca_engaged"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -127,10 +135,25 @@ class DeceptionEventRecord(Base):
     schema_version: Mapped[str] = mapped_column(String(16), default="1.0.0", nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    # Derived at ingest from the payload so measurements and summaries aggregate in SQL instead of parsing JSON.
+    derived_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    ca_engaged: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    ca_delay_ms: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    ca_maze: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    ca_followed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    ca_canaries: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    canary_reused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    best_tier: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    ai_kind: Mapped[str | None] = mapped_column(String(8), nullable=True)  # llm | mcp
+    ai_method: Mapped[str | None] = mapped_column(String(64), nullable=True)  # llm api or mcp method
+    ai_label: Mapped[str | None] = mapped_column(String(64), nullable=True)  # llm intent or mcp tool
+    ai_client: Mapped[str | None] = mapped_column(String(80), nullable=True)  # mcp client
+    req_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class SentinelAlert(Base):
     __tablename__ = "sentinel_alerts"
+    __table_args__ = (Index("ix_alerts_tenant_asset_time", "tenant_id", "asset_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -453,6 +476,8 @@ class DeceptionAdaptation(Base):
     applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reverted_by_adaptation: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # Final measurements (window closed or reverted) never change, so they are stored once computed.
+    measurement_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class BenchmarkRun(Base):

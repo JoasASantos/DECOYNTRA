@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from datetime import timezone
 from typing import Any, Literal
 
 from agent_signatures import RequestContext, attribute, default_catalog, load_indicators
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, func, select
+from sqlalchemy import case, desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import Principal, Role, get_current_principal, require_roles
@@ -217,33 +218,23 @@ def list_canaries(
 def counter_agent_summary(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
     """Cost imposed on adversaries by counter-agent tactics: time burned, maze pages served, bait taken."""
     set_tenant_rls_context(db, principal.tenant_id)
-    rows = db.execute(
-        select(DeceptionEventRecord.session_id, DeceptionEventRecord.redacted_payload_json)
-        .where(DeceptionEventRecord.tenant_id == principal.tenant_id,
-               DeceptionEventRecord.redacted_payload_json.like('%"engaged": true%'))
-    ).all()
-    sessions: set[str] = set()
-    delay_ms = maze = issued = 0
-    tactics: Counter[str] = Counter()
-    for sid, raw in rows:
-        ca = (json.loads(raw).get("counter_agent") or {})
-        if not ca.get("engaged"):
-            continue
-        sessions.add(sid)
-        delay_ms += int(ca.get("delay_ms") or 0)
-        maze += 1 if ca.get("maze_page") else 0
-        issued += len(ca.get("canaries_issued") or [])
-        tactics.update(ca.get("tactics") or [])
+    E = DeceptionEventRecord
+    engaged = (E.tenant_id == principal.tenant_id, E.ca_engaged.is_(True))
+    n_req, n_sess, delay_ms, maze, issued, tarpit_n, canary_n = db.execute(
+        select(func.count(E.id), func.count(func.distinct(E.session_id)), func.coalesce(func.sum(E.ca_delay_ms), 0),
+               func.sum(case((E.ca_maze, 1), else_=0)), func.coalesce(func.sum(E.ca_canaries), 0),
+               func.sum(case((E.ca_delay_ms > 0, 1), else_=0)), func.sum(case((E.ca_canaries > 0, 1), else_=0))).where(*engaged)).one()
+    tactics = {"tarpit": int(tarpit_n or 0), "maze": int(maze or 0), "canary": int(canary_n or 0)}
     reused = db.scalar(select(func.count(CanaryToken.id)).where(CanaryToken.tenant_id == principal.tenant_id,
                                                                 CanaryToken.reuse_count > 0)) or 0
     return {
-        "engaged_sessions": len(sessions),
-        "engaged_requests": len(rows),
-        "time_burned_seconds": round(delay_ms / 1000, 1),
-        "maze_pages_served": maze,
-        "canaries_issued": issued,
+        "engaged_sessions": int(n_sess or 0),
+        "engaged_requests": int(n_req or 0),
+        "time_burned_seconds": round(int(delay_ms or 0) / 1000, 1),
+        "maze_pages_served": int(maze or 0),
+        "canaries_issued": int(issued or 0),
         "canaries_reused": int(reused),
-        "tactics": dict(tactics),
+        "tactics": {k: int(v) for k, v in tactics.items() if v},
     }
 
 
@@ -251,40 +242,40 @@ def counter_agent_summary(principal: Principal = Depends(get_current_principal),
 def ai_lure_summary(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
     """What agents did on the decoy LLM API and MCP server: tools called, prompt intents, MCP clients, sessions."""
     set_tenant_rls_context(db, principal.tenant_id)
-    rows = db.scalars(select(DeceptionEventRecord).where(DeceptionEventRecord.tenant_id == principal.tenant_id)
-                      .order_by(desc(DeceptionEventRecord.occurred_at)).limit(5000)).all()
-    tools: Counter[str] = Counter()
-    methods: Counter[str] = Counter()
-    intents: Counter[str] = Counter()
-    clients: Counter[str] = Counter()
+    E = DeceptionEventRecord
+    t = E.tenant_id == principal.tenant_id
+    prompt = (E.ai_kind == "llm") & E.ai_method.notin_(("models", "embeddings", "invalid"))
+
+    def top(col, *cond, n: int = 10) -> list[tuple[str, int]]:
+        rows = db.execute(select(col, func.count(E.id)).where(t, col.is_not(None), *cond).group_by(col)
+                          .order_by(func.count(E.id).desc(), col).limit(n)).all()
+        return [(str(k), int(v)) for k, v in rows]
+
+    sessions = db.scalar(select(func.count(func.distinct(E.session_id))).where(t, E.ai_kind.is_not(None))) or 0
+    mcp_calls = db.scalar(select(func.count(E.id)).where(t, E.ai_kind == "mcp")) or 0
+    prompts = db.scalar(select(func.count(E.id)).where(t, prompt)) or 0
+    recent = db.execute(select(E.session_id, func.max(E.occurred_at),
+                               func.sum(case((E.ai_kind == "mcp", 1), else_=0)), func.sum(case((prompt, 1), else_=0)))
+                        .where(t, E.ai_kind.is_not(None)).group_by(E.session_id).order_by(func.max(E.occurred_at).desc()).limit(20)).all()
+    sids = [r[0] for r in recent]
+    detail: dict[str, dict[str, set[str]]] = {sid: {"tools": set(), "intents": set()} for sid in sids}
+    if sids:
+        for sid, kind, label in db.execute(select(E.session_id, E.ai_kind, E.ai_label).where(
+                t, E.session_id.in_(sids), E.ai_label.is_not(None)).distinct()).all():
+            detail[sid]["tools" if kind == "mcp" else "intents"].add(label)
+    # Tools an agent declared to the LLM lure live only in the payload: read them from a bounded recent sample.
     declared: Counter[str] = Counter()
-    sessions: dict[str, dict[str, Any]] = {}
-    for r in rows:
-        p = json.loads(r.redacted_payload_json or "{}")
-        mcp, llm = p.get("mcp") or {}, p.get("llm") or {}
-        if not (mcp or llm):
-            continue
-        s = sessions.setdefault(r.session_id, {"session_id": r.session_id, "mcp_calls": 0, "prompts": 0, "last_seen": r.occurred_at.isoformat(),
-                                               "tools": set(), "intents": set()})
-        if mcp:
-            s["mcp_calls"] += 1
-            methods[mcp.get("method", "?")] += 1
-            if mcp.get("tool"):
-                tools[mcp["tool"]] += 1
-                s["tools"].add(mcp["tool"])
-            if mcp.get("client"):
-                clients[mcp["client"]] += 1
-        if llm and llm.get("api") not in ("models", "embeddings", "invalid"):
-            s["prompts"] += 1
-            intents[llm.get("intent", "other")] += 1
-            s["intents"].add(llm.get("intent", "other"))
-            for t in llm.get("tools_declared") or []:
-                declared[t] += 1
-    top = sorted(sessions.values(), key=lambda x: x["last_seen"], reverse=True)[:20]
-    for s in top:
-        s["tools"], s["intents"] = sorted(s["tools"]), sorted(s["intents"])
+    for raw in db.scalars(select(E.redacted_payload_json).where(t, prompt).order_by(E.occurred_at.desc()).limit(2000)):
+        declared.update((json.loads(raw).get("llm") or {}).get("tools_declared") or [])
     return {
-        "sessions": len(sessions), "mcp_calls": sum(methods.values()), "prompts": sum(intents.values()),
-        "tools_called": tools.most_common(10), "mcp_methods": methods.most_common(10), "prompt_intents": intents.most_common(),
-        "mcp_clients": clients.most_common(10), "tools_declared_by_agents": declared.most_common(10), "recent_sessions": top,
+        "sessions": int(sessions), "mcp_calls": int(mcp_calls), "prompts": int(prompts),
+        "tools_called": top(E.ai_label, E.ai_kind == "mcp", E.ai_method == "tools/call"),
+        "mcp_methods": top(E.ai_method, E.ai_kind == "mcp"),
+        "prompt_intents": top(E.ai_label, prompt),
+        "mcp_clients": top(E.ai_client, E.ai_kind == "mcp"),
+        "tools_declared_by_agents": declared.most_common(10),
+        "recent_sessions": [{"session_id": sid, "last_seen": (ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)).isoformat(),
+                             "mcp_calls": int(m or 0), "prompts": int(p or 0),
+                             "tools": sorted(detail[sid]["tools"]), "intents": sorted(detail[sid]["intents"])}
+                            for sid, ts, m, p in recent],
     }

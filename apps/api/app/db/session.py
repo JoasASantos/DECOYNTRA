@@ -76,8 +76,11 @@ def _add_missing_sqlite_columns(bind) -> None:
                     continue
                 ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(dialect=bind.dialect)}'
                 if col.server_default is not None:
-                    ddl += f" DEFAULT '{col.server_default.arg}'"
+                    arg = col.server_default.arg
+                    ddl += f" DEFAULT '{arg}'" if isinstance(arg, str) else f" DEFAULT {arg.compile(dialect=bind.dialect)}"
                 conn.execute(text(ddl))
+            for index in table.indexes:
+                index.create(bind=conn, checkfirst=True)
 
 
 def set_tenant_rls_context(db: Session, tenant_id: str) -> None:

@@ -9,11 +9,10 @@ every verdict ships with that caveat.
 from __future__ import annotations
 
 import json
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import DeceptionAdaptation, DeceptionAsset, DeceptionEventRecord, SentinelAlert, SessionProfile
@@ -84,37 +83,42 @@ async def revert(
     return restored
 
 
-def _window_metrics(rows: list[DeceptionEventRecord], alerts: list[SentinelAlert], labels: dict[str, str]) -> dict[str, float]:
-    sessions: dict[str, dict[str, Any]] = defaultdict(lambda: {"requests": 0, "burned_ms": 0, "followed": 0, "agent": False})
-    maze = issued = reused = 0
-    for r in rows:
-        payload = json.loads(r.redacted_payload_json or "{}")
-        hits = json.loads(r.signature_hits_json or "[]")
-        ca = payload.get("counter_agent") or {}
-        s = sessions[r.session_id]
-        s["requests"] += 1
-        s["burned_ms"] += int(ca.get("delay_ms") or 0)
-        s["followed"] += 1 if ca.get("followed_link") else 0
-        if any(isinstance(h, dict) and h.get("tier") in {"T1", "T2"} for h in hits) or labels.get(r.session_id) in AGENT_LABELS:
-            s["agent"] = True
-        maze += 1 if ca.get("maze_page") else 0
-        issued += len(ca.get("canaries_issued") or [])
-        reused += 1 if payload.get("canary_reused") else 0
-    agent = [s for s in sessions.values() if s["agent"]]
+def _window_metrics(db: Session, tenant_id: str, asset_id: str, lo: datetime, hi: datetime) -> dict[str, float]:
+    """Aggregate one window in SQL (indexed on tenant, asset, time): one row per session, then a few sums."""
+    E = DeceptionEventRecord
+    win = (E.tenant_id == tenant_id, E.asset_id == asset_id, E.occurred_at >= lo, E.occurred_at < hi)
+    per_session = db.execute(
+        select(E.session_id, func.count(E.id), func.coalesce(func.sum(E.ca_delay_ms), 0),
+               func.sum(case((E.ca_followed, 1), else_=0)), func.max(case((E.best_tier.in_(("T1", "T2")), 1), else_=0)),
+               func.sum(case((E.ca_maze, 1), else_=0)), func.coalesce(func.sum(E.ca_canaries), 0),
+               func.sum(case((E.canary_reused, 1), else_=0)))
+        .where(*win).group_by(E.session_id)
+    ).all()
+    sessions = {r[0] for r in per_session}
+    labelled = set(db.scalars(select(SessionProfile.session_id).where(
+        SessionProfile.tenant_id == tenant_id, SessionProfile.label.in_(AGENT_LABELS),
+        SessionProfile.session_id.in_(select(E.session_id).where(*win).distinct())))) if sessions else set()
+    agent = [r for r in per_session if r[4] or r[0] in labelled]
     n_agent = len(agent)
-    per = (lambda key: round(sum(s[key] for s in agent) / n_agent, 2)) if n_agent else (lambda key: 0.0)
+    alerts = db.scalar(select(func.count(SentinelAlert.id)).where(
+        SentinelAlert.tenant_id == tenant_id, SentinelAlert.asset_id == asset_id,
+        SentinelAlert.created_at >= lo, SentinelAlert.created_at < hi)) or 0
+
+    def per(i: int) -> float:
+        return round(sum(int(r[i] or 0) for r in agent) / n_agent, 2) if n_agent else 0.0
+
     return {
-        "requests": float(len(rows)),
+        "requests": float(sum(int(r[1]) for r in per_session)),
         "sessions": float(len(sessions)),
         "agent_sessions": float(n_agent),
-        "time_burned_per_agent_session_s": round(per("burned_ms") / 1000, 2) if n_agent else 0.0,
-        "requests_per_agent_session": per("requests"),
-        "followed_links_per_agent_session": per("followed"),
-        "maze_pages": float(maze),
-        "canaries_issued": float(issued),
-        "canary_reuses": float(reused),
-        "detections": float(len(alerts)),
-        "detection_rate": round(len(alerts) / len(sessions), 3) if sessions else 0.0,
+        "time_burned_per_agent_session_s": round(per(2) / 1000, 2) if n_agent else 0.0,
+        "requests_per_agent_session": per(1),
+        "followed_links_per_agent_session": per(3),
+        "maze_pages": float(sum(int(r[5] or 0) for r in per_session)),
+        "canaries_issued": float(sum(int(r[6] or 0) for r in per_session)),
+        "canary_reuses": float(sum(int(r[7] or 0) for r in per_session)),
+        "detections": float(alerts),
+        "detection_rate": round(alerts / len(sessions), 3) if sessions else 0.0,
     }
 
 
@@ -125,6 +129,18 @@ def _delta(before: float, after: float) -> float | None:
 
 
 def measure(db: Session, a: DeceptionAdaptation, now: datetime | None = None) -> dict[str, Any]:
+    """Before/after comparison. Final results (window closed or reverted) are computed once and then reused."""
+    if a.measurement_json and now is None:
+        cached = json.loads(a.measurement_json)
+        if cached.get("status") == ("reverted" if a.reverted_at else "measured"):
+            return cached
+    result = _measure(db, a, now)
+    if result["status"] in ("measured", "reverted"):
+        a.measurement_json = json.dumps(result)
+    return result
+
+
+def _measure(db: Session, a: DeceptionAdaptation, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     applied = _utc(a.applied_at)
     window = timedelta(hours=a.window_hours)
@@ -134,18 +150,8 @@ def measure(db: Session, a: DeceptionAdaptation, now: datetime | None = None) ->
     elapsed = max(timedelta(0), end - applied)
     start = applied - (elapsed if elapsed > timedelta(0) else window)  # equal-length baseline
 
-    rows = db.scalars(select(DeceptionEventRecord).where(
-        DeceptionEventRecord.tenant_id == a.tenant_id, DeceptionEventRecord.asset_id == a.asset_id)).all()
-    alerts = db.scalars(select(SentinelAlert).where(SentinelAlert.tenant_id == a.tenant_id, SentinelAlert.asset_id == a.asset_id)).all()
-    labels = dict(db.execute(select(SessionProfile.session_id, SessionProfile.label).where(SessionProfile.tenant_id == a.tenant_id)).all())
-
-    def in_win(dt: datetime, lo: datetime, hi: datetime) -> bool:
-        return lo <= _utc(dt) < hi
-
-    before = _window_metrics([r for r in rows if in_win(r.occurred_at, start, applied)],
-                             [x for x in alerts if in_win(x.created_at, start, applied)], labels)
-    after = _window_metrics([r for r in rows if in_win(r.occurred_at, applied, end + timedelta(microseconds=1))],
-                            [x for x in alerts if in_win(x.created_at, applied, end + timedelta(microseconds=1))], labels)
+    before = _window_metrics(db, a.tenant_id, a.asset_id, start, applied)
+    after = _window_metrics(db, a.tenant_id, a.asset_id, applied, end + timedelta(microseconds=1))
     deltas = {k: _delta(before[k], after[k]) for k in before}
 
     complete = a.reverted_at is not None or now >= applied + window

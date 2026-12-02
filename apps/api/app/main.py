@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect, status
@@ -48,6 +49,17 @@ from app.ws.manager import ws_manager
 async def lifespan(_app: FastAPI):
     configure_observability()
     init_db()
+    if engine.dialect.name == "sqlite" and settings.decoyntra_env != "test":  # PostgreSQL: migration 0015
+        from sqlalchemy.orm import Session as _Session
+
+        from app.services.event_derive import backfill
+
+        try:
+            with _Session(bind=engine) as _db:
+                backfill(_db)
+                _db.commit()
+        except Exception:  # noqa: BLE001 - a local convenience must never block startup
+            logging.getLogger("decoyntra.db").exception("derived-column backfill failed; summaries may miss old events")
     tasks = []
     if settings.decoyntra_env != "test":
         if settings.connector_outbox_interval_seconds > 0:

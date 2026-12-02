@@ -52,6 +52,7 @@ def list_adaptations(
     for it in items:
         key = it["measurement"]["status"] if it["measurement"]["status"] != "measured" else it["measurement"]["verdict"]
         verdicts[key] = verdicts.get(key, 0) + 1
+    db.commit()  # persists measurements that just became final
     return {"summary": verdicts, "items": items}
 
 

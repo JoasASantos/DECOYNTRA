@@ -92,3 +92,37 @@ def test_recent_change_is_still_measuring(test_client):
     applied = client.post(f"{API}/adaptations", headers=h, json={"asset_id": asset["id"], "config": {"mode": "engage"}}).json()
     assert applied["measurement"]["status"] == "measuring"
     assert 0 <= applied["measurement"]["window"]["progress"] < 0.05
+
+
+def test_final_measurements_are_cached_and_backfill_matches_ingest(test_client):
+    import json as _json
+
+    from app.db.models import DeceptionEventRecord
+    from app.services.event_derive import DERIVED_VERSION, backfill, derive
+
+    client, Session = test_client
+    h, tid, asset = _setup(client, "m4@lab.io")
+    for k in range(2):
+        _agent_session(client, tid, asset["id"], f"b-{k}", T0 - timedelta(hours=5 - k), 2, 0, engaged=False)
+        _agent_session(client, tid, asset["id"], f"a-{k}", T0 + timedelta(hours=2 + k), 3, 1000, engaged=True)
+    applied = client.post(f"{API}/adaptations", headers=h, json={"asset_id": asset["id"], "config": {"mode": "engage"}}).json()
+    _backdate(Session, applied["id"], T0)
+    first = client.get(f"{API}/adaptations", headers=h).json()["items"][0]["measurement"]
+    with Session() as db:
+        stored = db.get(DeceptionAdaptation, applied["id"]).measurement_json
+        assert stored and _json.loads(stored)["verdict"] == first["verdict"] == "improved"
+        # Every ingested event carries derived columns equal to what the payload says.
+        rows = db.query(DeceptionEventRecord).filter_by(tenant_id=tid).all()
+        for r in rows:
+            d = derive(_json.loads(r.redacted_payload_json), _json.loads(r.signature_hits_json))
+            assert r.derived_version == DERIVED_VERSION and r.ca_delay_ms == d["ca_delay_ms"] and r.best_tier == d["best_tier"]
+        # Simulate rows stored before the columns existed, then backfill: same values back.
+        db.query(DeceptionEventRecord).filter_by(tenant_id=tid).update({"derived_version": 0, "ca_delay_ms": 0, "best_tier": None})
+        db.commit()
+        assert backfill(db, tid) == len(rows)
+        db.commit()
+    assert client.get(f"{API}/adaptations", headers=h).json()["items"][0]["measurement"] == first
+    with Session() as db:
+        db.query(DeceptionAdaptation).filter_by(id=applied["id"]).update({"measurement_json": None})
+        db.commit()
+    assert client.get(f"{API}/adaptations", headers=h).json()["items"][0]["measurement"] == first  # recomputed from backfilled columns
