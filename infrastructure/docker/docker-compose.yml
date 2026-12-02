@@ -6,8 +6,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-decoyntra}
       POSTGRES_USER: ${POSTGRES_USER:-decoyntra}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-decoyntra_dev_change_me}
+      # Password of decoyntra_app, the role the API and worker use. It cannot bypass Row-Level Security.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-decoyntra_app_dev_change_me}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ../postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+      - ../postgres/app-role.sql:/docker-entrypoint-initdb.d/app-role.sql.inc:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-decoyntra} -d ${POSTGRES_DB:-decoyntra}"]
       interval: 5s
@@ -30,6 +34,24 @@ services:
     networks:
       - control_plane_net
 
+  # Schema and RLS policies are applied by Alembic as the owner; the API never runs DDL.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.api
+    container_name: decoyntra-migrate
+    working_dir: /app/apps/api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      DECOYNTRA_APP_ROLE: decoyntra_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - control_plane_net
+
   api:
     build:
       context: ../..
@@ -37,7 +59,7 @@ services:
     container_name: decoyntra-api
     environment:
       DECOYNTRA_ENV: ${DECOYNTRA_ENV:-development}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      DATABASE_URL: postgresql+psycopg://decoyntra_app:${POSTGRES_APP_PASSWORD:-decoyntra_app_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-change-in-production-32bytes-min}
       SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
@@ -47,8 +69,8 @@ services:
       INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
       ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     ports:
@@ -63,7 +85,7 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.worker
     container_name: decoyntra-worker
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      DATABASE_URL: postgresql+psycopg://decoyntra_app:${POSTGRES_APP_PASSWORD:-decoyntra_app_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
       REDIS_URL: redis://redis:6379/0
       INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
       ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}

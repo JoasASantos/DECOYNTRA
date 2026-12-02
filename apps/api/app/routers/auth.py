@@ -23,7 +23,7 @@ from app.core.security import (
 )
 from app.core.config import settings
 from app.db.models import RefreshToken, Tenant, User
-from app.db.session import get_db
+from app.db.session import allow_auth_lookup, end_auth_lookup, get_db, set_tenant_rls_context
 from app.schemas.contracts import LoginRequest, RegisterRequest
 from app.services.audit import record_audit_event
 
@@ -94,6 +94,7 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
     tenant = Tenant(name=payload.tenant_name.strip(), slug=slug, is_demo=False)
     db.add(tenant)
     db.flush()
+    set_tenant_rls_context(db, tenant.id)
 
     user = User(
         tenant_id=tenant.id,
@@ -150,7 +151,11 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
         stmt = stmt.where(User.tenant_id == tenant.id)
 
+    allow_auth_lookup(db)
     user = db.scalars(stmt).first()
+    end_auth_lookup(db)
+    if user is not None:
+        set_tenant_rls_context(db, user.tenant_id)
     if user is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
 
@@ -208,18 +213,24 @@ def refresh_session(
     raw = (payload.refresh_token if payload else None) or cookie_token
     if not raw:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token required.")
+    allow_auth_lookup(db)
     rt = db.scalars(select(RefreshToken).where(RefreshToken.token_hash == _digest(raw))).first()
+    end_auth_lookup(db)
     if rt is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token.")
+    set_tenant_rls_context(db, rt.tenant_id)
     if rt.revoked_at is not None:
         _revoke_family(db, rt.family_id)
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token reuse detected; session revoked.")
     if _as_utc(rt.expires_at) <= datetime.now(timezone.utc):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired.")
+    allow_auth_lookup(db)
     user = db.scalars(select(User).where(User.id == rt.user_id, User.is_active.is_(True))).first()
+    end_auth_lookup(db)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token.")
+    set_tenant_rls_context(db, user.tenant_id)
 
     rt.revoked_at = datetime.now(timezone.utc)
     new_refresh = _issue_refresh_token(db, user, family_id=rt.family_id)
@@ -252,7 +263,11 @@ def logout(
     db: Session = Depends(get_db),
 ):
     if cookie_token:
+        allow_auth_lookup(db)
         rt = db.scalars(select(RefreshToken).where(RefreshToken.token_hash == _digest(cookie_token))).first()
+        end_auth_lookup(db)
+        if rt is not None:
+            set_tenant_rls_context(db, rt.tenant_id)
         if rt:
             _revoke_family(db, rt.family_id)
             db.commit()
@@ -264,6 +279,7 @@ def logout(
 
 @router.get("/me")
 def me(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    set_tenant_rls_context(db, principal.tenant_id)
     user = db.scalars(select(User).where(User.id == principal.user_id, User.tenant_id == principal.tenant_id)).first()
     tenant = db.scalars(select(Tenant).where(Tenant.id == principal.tenant_id)).first()
     if not user or not tenant:

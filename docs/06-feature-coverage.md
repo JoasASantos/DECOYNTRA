@@ -48,7 +48,7 @@ exists, UI still a placeholder. **Missing** = not started.
 | 40 | Cyber Defense ROI | Missing | — | Org cost parameters, executive simulator |
 | 41 | Integration Hub | Built | 15 integrations, outbox with retries, health, catalog | Custom connector SDK docs, read/write permission split |
 | 42 | Sensor & Agent Management | Partial | Sensor health, shared-secret auth, route reconcile with config digest and resync | Per-sensor identity/certs, signed updates, revocation UI |
-| 43 | Multi-Tenant & MSSP | Partial | Tenant isolation (RLS, scoped tokens) | Tenant admin, limits, MSSP console |
+| 43 | Multi-Tenant & MSSP | Partial | Tenant isolation (RLS, scoped tokens) | Tenant admin, limits, MSSP console (RLS isolation now verified on PostgreSQL in CI) |
 | 44 | Reporting & Compliance | Partial | Summary report, JSON/print, Wazuh/STIX exports | Report builder, schedules, CSV/PDF, framework mapping |
 | 45 | Governance, Audit & Approval | Partial | Hash-chained audit, approvals with comments, autopilot policy (what may change without approval, admin-only, audited) | Multi-approver |
 

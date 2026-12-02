@@ -16,6 +16,16 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 8. `ai_execution_logs`: `id (PK)`, `tenant_id (FK)`, `agent_name`, `provider`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `status`, `output_schema_valid`, `created_at`
 9. `audit_logs`: `id (PK)`, `tenant_id (FK)`, `actor_id`, `actor_role`, `action`, `resource_type`, `resource_id`, `outcome`, `details_json`, `prev_hash`, `entry_hash`, `created_at`
 
+### Tenant isolation in PostgreSQL (verified)
+
+- Every table with a `tenant_id` has Row-Level Security enabled and forced, with a policy `tenant_id = current_setting('app.current_tenant_id')`. A test fails if any tenant table lacks it.
+- Two roles: the schema **owner** runs `alembic upgrade head`; the API and worker connect as **`decoyntra_app`** (no superuser, no BYPASSRLS, data access only, granted by migration 0013; create it with `infrastructure/postgres/app-role.sql`). A superuser or BYPASSRLS role silently ignores every policy, so in production the API refuses to start as one, or on a schema not created by Alembic (`InsecureDatabaseRole`).
+- The tenant context is transaction-local (never leaks through the connection pool) and is re-applied at the start of every transaction of the session, so it survives commits.
+- Login and token refresh must find a row before the tenant is known: `allow_auth_lookup` turns on read-only policies `users_auth_lookup` and `refresh_tokens_auth_lookup` for that lookup only, then the session is scoped to the user's tenant. `refresh_tokens` gained RLS in 0013.
+- Background jobs list tenants from the non-RLS `tenants` table and work inside each tenant's context.
+- Tests: `scripts/test_postgres.sh` runs the whole suite on PostgreSQL 16 with the API as `decoyntra_app`, plus isolation tests that query the database directly: nothing visible without context, only own rows with context, no cross-tenant insert/update/delete, auth lookup is read-only and does not widen other tables, the API role cannot change the schema or disable RLS, background jobs and login work under RLS. CI runs it on every pull request.
+- Docker Compose: a `migrate` service applies migrations as the owner before the API starts; API and worker use `decoyntra_app` (`POSTGRES_APP_PASSWORD`).
+
 ## 2. REST & WebSocket API Contracts (`/api/v1`)
 
 - `GET /healthz` — Liveness & readiness (DB + Redis status).
