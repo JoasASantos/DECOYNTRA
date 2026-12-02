@@ -72,7 +72,7 @@ function Page({ route, user, liveEvents, navigate }: { route: NavRoute; user: Au
     case "adversary-intelligence":
       return <P.AdversaryIntelPage />;
     case "offensive-agents":
-      return <P.OffensiveAgentsPage />;
+      return <P.OffensiveAgentsPage onNavigate={navigate} />;
     case "attack-graph":
       return <P.AttackGraphPage />;
     case "defensive-agents":

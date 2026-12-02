@@ -279,3 +279,68 @@ def ai_lure_summary(principal: Principal = Depends(get_current_principal), db: S
                              "tools": sorted(detail[sid]["tools"]), "intents": sorted(detail[sid]["intents"])}
                             for sid, ts, m, p in recent],
     }
+
+
+# ------------------------------------------------------------------------------------------- operator view of agents
+class ContainRequest(BaseModel):
+    connector_ids: list[str] = Field(min_length=1, max_length=5)
+
+
+@router.get("/agents")
+def operator_agents(days: int = Query(default=30, ge=1, le=365), principal: Principal = Depends(get_current_principal),
+                    db: Session = Depends(get_db)):
+    """Who attacked, what they tried, what DECOYNTRA did and what to do next, plus the five defence stages."""
+    from app.services import agents_view
+
+    set_tenant_rls_context(db, principal.tenant_id)
+    return {"agents": agents_view.agents(db, principal.tenant_id, days), "defense": agents_view.defense(db, principal.tenant_id, days)}
+
+
+@router.post("/agents/{agent_key}/contain")
+async def contain_agent(agent_key: str, payload: ContainRequest,
+                        principal: Principal = Depends(require_roles(Role.ADMINISTRATOR, Role.OPERATOR)),
+                        db: Session = Depends(get_db)):
+    """Push the agent's source addresses to enforcement connectors (edge block list, EDR IOCs) and record it."""
+    from agent_stix import tenant_indicators_to_stix
+
+    from app.db.models import ContainmentAction, IntegrationConnector
+    from app.services import agents_view
+    from app.services.connector_dispatch import instantiate, record_result, run_safely
+
+    set_tenant_rls_context(db, principal.tenant_id)
+    agent = next((a for a in agents_view.agents(db, principal.tenant_id, 30) if a["key"] == agent_key), None)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="No activity from this agent in the last 30 days.")
+    if not agent["addresses"]:
+        raise HTTPException(status_code=422, detail="This agent has no source addresses to block.")
+    objects = tenant_indicators_to_stix(principal.tenant_id, [
+        {"indicator_type": "ipv6" if ":" in ip else "ipv4", "value": ip, "confidence": 0.95, "source": "deception",
+         "notes": f"Offensive AI agent {agent['name']} attacked DECOYNTRA lures"} for ip in agent["addresses"]])
+    results = []
+    for cid in payload.connector_ids:
+        row = db.scalars(select(IntegrationConnector).where(IntegrationConnector.id == cid,
+                                                            IntegrationConnector.tenant_id == principal.tenant_id)).first()
+        if row is None:
+            results.append({"connector_id": cid, "ok": False, "detail": "connector not found"})
+            continue
+        inst = instantiate(row)
+        if "push_indicators" not in inst.capabilities:
+            results.append({"connector_id": cid, "name": row.name, "ok": False, "detail": "connector cannot enforce blocks"})
+            continue
+
+        async def push(inst=inst):
+            return await inst.push_indicators(objects)
+
+        result, error = await run_safely(push)
+        record_result(db, row, result, error)
+        results.append({"connector_id": cid, "name": row.name, "ok": bool(result and result.ok),
+                        "detail": (result.detail if result else error) or ""})
+    ok = any(r["ok"] for r in results)
+    action = ContainmentAction(tenant_id=principal.tenant_id, agent_key=agent_key, addresses_json=json.dumps(agent["addresses"]),
+                               results_json=json.dumps(results), ok=ok, created_by=principal.user_id)
+    db.add(action)
+    record_audit_event(db, tenant_id=principal.tenant_id, actor_id=principal.user_id, actor_role=principal.role.value,
+                       action="agent.contained" if ok else "agent.contain_failed", resource_type="offensive_agent",
+                       resource_id=agent_key, details={"addresses": agent["addresses"], "results": results})
+    db.commit()
+    return {"ok": ok, "addresses": agent["addresses"], "results": results}

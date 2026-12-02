@@ -143,6 +143,13 @@ Every tenant-owned table includes `tenant_id UUID NOT NULL REFERENCES tenants(id
 
 - `approval_policies` (per tenant: required approvals by risk level, 1–3; default 1) and `approval_votes` (one vote per person per action, RLS, migration 0016). An action is approved when enough distinct people approved it; one rejection stops it; the same person cannot vote twice; blocked-by-policy actions cannot be approved. `GET/PUT /approvals/policy` (administrators, audited). The queue shows votes and progress ("1 of 2 approvals").
 
+### Operator view of offensive agents and containment
+
+- The Offensive AI agents page is organised in three levels: a status sentence and the five defence stages (Detect, Deceive, Poison, Contain, Fix exposure), one line per agent (who, status, what happened, action needed), and a side panel per agent with Summary, Timeline and Response tabs. The signature catalog, sources, request tester and catalog table moved to a Detection catalog tab for detection engineering and proofs of concept.
+- Agents are the incident unit: sessions are grouped by T1-attributed framework, or as "Unknown AI agent" when the evidence is behaviour, T2 technique markers or AI lure use. Status: active (seen in the last hour), quiet, contained (every source address blocked after its last activity). Ordering: action needed (bait reused or honeytoken used, not contained) first.
+- `GET /intel/agents?days=30` returns agents (what they tried as ATT&CK tactics and AI lure use, what DECOYNTRA did, addresses, advice) and the defence stages. `POST /intel/agents/{key}/contain` `{connector_ids}` pushes the agent's addresses as STIX indicators to enforcement connectors (Cloudflare list, CrowdStrike Falcon IOCs), records a `containment_actions` row (RLS, migration 0018) and audits `agent.contained`.
+- Stance: engage first, contain when the intel is in hand or bait is reused, since blocking tells the agent it was caught; lures stay up to recognise it if it returns from new addresses.
+
 ### Four-eyes for platform changes (`/api/v1/change-requests`)
 
 - Approval policy key `platform` (1–3, default 1). Above 1, sensitive platform changes become change requests (table `change_requests`, RLS, migration 0017) instead of executing: turning the autopilot to auto, activating a learned model, and lowering any approval requirement. The gated endpoints answer 202 with `change_request`.

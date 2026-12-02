@@ -1,7 +1,8 @@
+import { AgentsView } from "../components/AgentsView";
+import type { NavRoute } from "../routes";
 import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crosshair, DatabaseZap, ExternalLink, FlaskConical, Fingerprint, Radar, ScanSearch } from "lucide-react";
-import { AiLuresCard } from "../components/AiLuresCard";
 import { apiFetch } from "../lib/api";
 import { formatDateTime } from "../lib/time";
 import type {
@@ -13,7 +14,7 @@ import type {
   SignatureStats,
   SignatureTier,
 } from "../types";
-import { Badge, Button, Card, CardHeader, Input, Select, Stat, Textarea } from "../components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Input, Segmented, Select, Stat, Textarea } from "../components/ui/primitives";
 
 const PAGE_SIZE = 25;
 
@@ -69,29 +70,13 @@ function parseHeaders(raw: string): Record<string, string> {
   return out;
 }
 
-export function OffensiveAgentsPage() {
+function DetectionCatalogView() {
   const queryClient = useQueryClient();
 
   const { data: stats } = useQuery({
     queryKey: ["intel-stats"],
     queryFn: () => apiFetch<SignatureStats>("/intel/agent-signatures/stats"),
     staleTime: 5 * 60_000,
-  });
-  const { data: counter } = useQuery({
-    queryKey: ["counter-agent-summary"],
-    queryFn: () => apiFetch<CounterAgentSummary>("/intel/counter-agent/summary"),
-    refetchInterval: 30_000,
-  });
-  const { data: behavior } = useQuery({
-    queryKey: ["behavior-summary"],
-    queryFn: () => apiFetch<{ sessions: number; by_label: Record<string, number>; reviewed: number; agreement: number | null }>(
-      "/sentinel/behavior/summary"
-    ),
-    refetchInterval: 30_000,
-  });
-  const { data: summary } = useQuery({
-    queryKey: ["intel-attribution-summary"],
-    queryFn: () => apiFetch<AttributionSummary>("/intel/agent-attribution/summary"),
   });
 
   // ------------------------------------------------------------ catalog explorer
@@ -148,7 +133,6 @@ export function OffensiveAgentsPage() {
   }
 
   const totalPages = catalog ? Math.max(1, Math.ceil(catalog.total / PAGE_SIZE)) : 1;
-  const observed = summary?.frameworks ?? [];
   const tierTotal = stats ? Object.values(stats.by_tier).reduce((a, b) => a + b, 0) : 0;
   const verdict = testMutation.data?.attribution;
 
@@ -174,124 +158,13 @@ export function OffensiveAgentsPage() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat icon={Fingerprint} label="Fingerprints in catalog" loading={!stats} value={stats?.total ?? 0} hint="Matched on every decoy request" />
         <Stat icon={Crosshair} label="Attribution-grade (T1)" loading={!stats} value={stats?.by_tier.T1 ?? 0} hint="Literals only one framework emits" />
         <Stat icon={ScanSearch} label="Frameworks covered" loading={!stats} value={stats?.frameworks ?? 0} hint="Agentic attack tools and prompt packs" />
-        <Stat icon={Radar} tone="heat" label="Seen on your fabric" value={observed.filter((f) => f.framework !== "unattributed-agent-technique").length} hint={`${summary?.total_agent_alerts ?? 0} agent alert(s)`} />
       </div>
 
-      <AiLuresCard />
-
-      <Card className="p-5">
-        <CardHeader
-          title="Cost imposed on agents"
-          description="What tarpits, mazes and canaries took from recognised agents. Configure per lure in the deception fabric."
-          className="mb-3"
-        />
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-inner)] border border-[var(--border-subtle)] bg-[var(--border-subtle)] md:grid-cols-4">
-          {[
-            { label: "Sessions engaged", value: counter?.engaged_sessions ?? 0 },
-            { label: "Agent time burned", value: `${counter?.time_burned_seconds ?? 0} s` },
-            { label: "Maze pages served", value: counter?.maze_pages_served ?? 0 },
-            {
-              label: "Canaries taken / reused",
-              value: `${counter?.canaries_issued ?? 0} / ${counter?.canaries_reused ?? 0}`,
-              heat: (counter?.canaries_reused ?? 0) > 0,
-            },
-          ].map((m) => (
-            <div key={m.label} className="bg-[var(--bg-surface)] px-4 py-3">
-              <div className="text-[12px] text-[var(--text-muted)]">{m.label}</div>
-              <div className={`tabular mt-0.5 text-[20px] font-semibold ${m.heat ? "heat-text" : ""}`}>{m.value}</div>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <Card className="p-5">
-        <CardHeader
-          title="Behaviour of sessions"
-          description="Classified from pacing, structure and adaptation, independently of signatures. Unknown stays unknown."
-          className="mb-3"
-        />
-        <div className="flex h-3 overflow-hidden rounded-full bg-[var(--bg-elevated)]" aria-hidden>
-          {(["llm_agent_likely", "automated_scanner", "scripted_automation", "human_likely", "inconclusive"] as const).map((k) => {
-            const n = behavior?.by_label[k] ?? 0;
-            const color = { llm_agent_likely: "var(--heat-3)", automated_scanner: "var(--heat-1)", scripted_automation: "var(--accent-primary)",
-              human_likely: "var(--ok)", inconclusive: "var(--border-strong)" }[k];
-            return n ? <div key={k} style={{ width: `${(n / (behavior?.sessions || 1)) * 100}%`, background: color }} /> : null;
-          })}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
-          {([
-            ["llm_agent_likely", "LLM agent likely", "var(--heat-3)"],
-            ["automated_scanner", "Scanner", "var(--heat-1)"],
-            ["scripted_automation", "Scripted", "var(--accent-primary)"],
-            ["human_likely", "Human likely", "var(--ok)"],
-            ["inconclusive", "Inconclusive", "var(--border-strong)"],
-          ] as const).map(([k, label, color]) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-              {label} <span className="tabular text-[var(--text-muted)]">{behavior?.by_label[k] ?? 0}</span>
-            </span>
-          ))}
-          <span className="ml-auto text-[var(--text-muted)]">
-            {behavior?.reviewed
-              ? `Analysts reviewed ${behavior.reviewed}, ${Math.round((behavior.agreement ?? 0) * 100)}% agreed with the model`
-              : "No analyst reviews yet"}
-          </span>
-        </div>
-      </Card>
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Observed frameworks */}
-        <Card className="p-5 lg:col-span-2">
-          <CardHeader
-            title="Agents detected against your fabric"
-            description="Frameworks named by T1 fingerprints in SENTINEL detections. Who operates them is never inferred."
-          />
-          {observed.length === 0 ? (
-            <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
-              <Crosshair className="h-5 w-5" />
-              No offensive agent has touched your decoys yet.
-              <span className="text-[11px]">Use the request tester below to see what a detection would look like.</span>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                    <th className="pb-2 pr-3">Framework</th>
-                    <th className="pb-2 pr-3">Alerts</th>
-                    <th className="pb-2 pr-3">Sessions</th>
-                    <th className="pb-2 pr-3">ATT&amp;CK</th>
-                    <th className="pb-2 pr-3">First seen</th>
-                    <th className="pb-2 pr-3">Last seen</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {observed.map((f) => (
-                    <tr key={f.framework}>
-                      <td className="py-2 pr-3">
-                        {f.framework === "unattributed-agent-technique" ? (
-                          <span className="text-[var(--text-muted)]">Agent technique (unattributed)</span>
-                        ) : (
-                          <span className="font-semibold">{f.framework}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3 tabular-nums">{f.alerts}</td>
-                      <td className="py-2 pr-3 tabular-nums">{f.sessions}</td>
-                      <td className="py-2 pr-3 font-mono text-[11px]">{f.mitre.join(", ") || "—"}</td>
-                      <td className="py-2 pr-3 text-[var(--text-muted)]">{formatDateTime(f.first_seen)}</td>
-                      <td className="py-2 text-[var(--text-muted)]">{formatDateTime(f.last_seen)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
         {/* Catalog composition */}
         <Card className="p-5">
           <CardHeader title="Catalog composition" description="How many fingerprints can name a framework versus add context." />
@@ -583,6 +456,18 @@ export function OffensiveAgentsPage() {
           </Button>
         </div>
       </Card>
+    </div>
+  );
+}
+
+
+export function OffensiveAgentsPage({ onNavigate }: { onNavigate?: (r: NavRoute) => void }) {
+  const [tab, setTab] = useState<"agents" | "catalog">("agents");
+  return (
+    <div className="space-y-5">
+      <Segmented label="Offensive AI agents" value={tab} onChange={setTab}
+        options={[{ value: "agents", label: "Agents" }, { value: "catalog", label: "Detection catalog" }]} />
+      {tab === "agents" ? <AgentsView onNavigate={onNavigate} /> : <DetectionCatalogView />}
     </div>
   );
 }
