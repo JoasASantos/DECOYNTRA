@@ -1,6 +1,12 @@
 FROM python:3.12-slim
 
 WORKDIR /app
+# Typst renders PDF reports (pinned; only the static binary is kept).
+ARG TYPST_VERSION=0.14.2
+RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils ca-certificates \
+ && arch="$(uname -m)" && curl -fsSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-${arch}-unknown-linux-musl.tar.xz" \
+    | tar -xJ -C /tmp && mv /tmp/typst-*/typst /usr/local/bin/typst && rm -rf /tmp/typst-* \
+ && apt-get purge -y curl xz-utils && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* && typst --version
 RUN addgroup --system --gid 10001 decoyntra && adduser --system --uid 10001 --gid 10001 decoyntra
 
 COPY pyproject.toml ./
@@ -10,7 +16,7 @@ COPY packages ./packages
 COPY modules ./modules
 COPY apps/api ./apps/api
 
-ENV PYTHONPATH=/app:/app/apps/api:/app/packages/event-schema:/app/packages/policy-engine:/app/packages/deception-sdk:/app/packages/integration-sdk:/app/modules
+ENV PYTHONPATH=/app:/app/apps/api:/app/packages/event-schema:/app/packages/policy-engine:/app/packages/deception-sdk:/app/packages/integration-sdk:/app/packages/agent-signatures:/app/modules
 USER 10001
 
 EXPOSE 8000

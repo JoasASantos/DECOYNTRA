@@ -20,6 +20,8 @@ dependencies = [
   "opentelemetry-api>=1.28.0",
   "opentelemetry-sdk>=1.28.0",
   "python-multipart>=0.0.17",
+  "cryptography>=43.0.0",
+  "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -42,6 +44,7 @@ pythonpath = [
   "packages/policy-engine",
   "packages/deception-sdk",
   "packages/integration-sdk",
+  "packages/agent-signatures",
   "modules",
 ]
 testpaths = ["tests"]

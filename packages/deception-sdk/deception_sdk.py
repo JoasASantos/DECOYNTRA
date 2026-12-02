@@ -126,8 +126,8 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
         template_id="tpl-mcp-agent-lure",
         name="Isolated Synthetic MCP Tool Endpoint",
         category="mcp_endpoint",
-        version="1.0.0",
-        description="Simulates an internal Model Context Protocol server to detect autonomous agent reconnaissance and tool enumeration.",
+        version="2.0.0",
+        description="Synthetic MCP server (JSON-RPC: initialize, tools, resources, prompts). Captures every tool call and steers engaged agents into the maze.",
         default_endpoint_prefix="/decoy/mcp",
         tags=["ai-lure", "mcp", "autonomous-agent"],
         mitre_lures=["T1592", "T1046"],
@@ -145,4 +145,81 @@ BUILTIN_TEMPLATES: dict[str, DeceptionTemplate] = {
             },
         },
     ),
+    "tpl-llm-api-lure": DeceptionTemplate(
+        template_id="tpl-llm-api-lure",
+        name="Internal LLM API (OpenAI and Anthropic compatible)",
+        category="llm_api",
+        version="1.0.0",
+        description="Synthetic internal model gateway. Agents that find it try stolen keys and prompts; every call is captured "
+                    "and engaged sessions are steered into the maze. No model is ever called.",
+        default_endpoint_prefix="/decoy/llm",
+        tags=["ai-lure", "llm", "autonomous-agent"],
+        mitre_lures=["T1592", "T1552", "T1530"],
+        routes={
+            "/": {"status": 200, "content_type": "application/json",
+                  "body": {"service": "platform-ai-gateway", "docs": "/v1/models", "auth": "Bearer"}},
+        },
+    ),
+    "tpl-synthetic-docs-repo": DeceptionTemplate(
+        template_id="tpl-synthetic-docs-repo",
+        name="Fictional Engineering Runbooks & Docs Repo",
+        category="synthetic_document",
+        version="1.0.0",
+        description="Synthetic internal documentation index containing zero real data and canary webhook URLs.",
+        default_endpoint_prefix="/decoy/docs",
+        tags=["documents", "runbook-lure", "recon"],
+        mitre_lures=["T1213", "T1552.001"],
+        routes={
+            "/": {
+                "status": 200,
+                "content_type": "application/json",
+                "body": {
+                    "repository": "aethelgard-synthetic-runbooks",
+                    "documents": ["DR-Recovery-Runbook-Synthetic.md", "ZeroTrust-Onboarding-Draft.md"],
+                },
+            },
+            "/DR-Recovery-Runbook-Synthetic.md": {
+                "status": 200,
+                "content_type": "text/plain",
+                "body": "# Synthetic DR Runbook\nAll tokens below are non-functional deception canaries.\nCANARY_VAULT_ADDR=https://canary.invalid\n",
+            },
+        },
+    ),
+    "tpl-synthetic-config-vault": DeceptionTemplate(
+        template_id="tpl-synthetic-config-vault",
+        name="Synthetic Config & Honeytoken Secret Store",
+        category="honeytoken",
+        version="1.0.0",
+        description="Exposes synthetic configuration files with strictly non-functional decoy tokens to detect automated secret scanners.",
+        default_endpoint_prefix="/decoy/config",
+        tags=["honeytoken", "config-lure", "secret-scanner"],
+        mitre_lures=["T1552.001", "T1595"],
+        routes={
+            "/.env": {
+                "status": 200,
+                "content_type": "text/plain",
+                "body": "DECOYNTRA_CANARY_TOKEN=DCTR_CANARY_ZERO_PRIVILEGE_991\nSYNTHETIC_BUCKET=aethelgard-void-bucket\n",
+            },
+            "/config.json": {
+                "status": 200,
+                "content_type": "application/json",
+                "body": {"env": "synthetic-staging", "canary_id": "DCTR-CFG-009", "status": "monitored"},
+            },
+        },
+    ),
 }
+
+
+def route_digest(template_id: str, endpoint_path: str, counter_agent: dict | None, routes: dict | None = None) -> str:
+    """Fingerprint of what a sensor serves for a lure; the control plane compares it to detect drift.
+
+    ``routes`` covers the served content, so publishing a new template version shows up as drift and gets re-pushed.
+    """
+    import hashlib
+    import json as _json
+
+    content = {"t": template_id, "p": "/" + endpoint_path.strip("/"), "ca": counter_agent or {}}
+    if routes:
+        content["r"] = hashlib.sha256(_json.dumps(routes, sort_keys=True, default=str).encode()).hexdigest()
+    blob = _json.dumps(content, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]

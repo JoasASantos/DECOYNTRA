@@ -8,9 +8,10 @@ RUN pip install --no-cache-dir fastapi uvicorn[standard] pydantic httpx promethe
 
 COPY packages/event-schema ./packages/event-schema
 COPY packages/deception-sdk ./packages/deception-sdk
+COPY packages/agent-signatures ./packages/agent-signatures
 COPY services/deception-runtime ./services/deception-runtime
 
-ENV PYTHONPATH=/app:/app/services/deception-runtime:/app/packages/event-schema:/app/packages/deception-sdk
+ENV PYTHONPATH=/app:/app/services/deception-runtime:/app/packages/event-schema:/app/packages/deception-sdk:/app/packages/agent-signatures
 USER 10001
 
 EXPOSE 8081

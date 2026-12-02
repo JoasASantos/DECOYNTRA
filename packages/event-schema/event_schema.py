@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 SENSITIVE_KEYS = frozenset({
     "password",
@@ -93,7 +93,20 @@ class DeceptionEvent(BaseModel):
     mitre_techniques: list[str] = Field(default_factory=list)
     policy_decision: str = "observe"
     redacted_payload: dict[str, Any] = Field(default_factory=dict)
-    schema_version: str = "1.0.0"
+    # IDs of offensive-AI-agent signatures the sensor matched on the *raw* request (before redaction).
+    # IDs only: the control plane resolves metadata from its own catalog and drops unknown IDs.
+    signature_hits: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._\-]{1,64}$")]] = Field(
+        default_factory=list, max_length=50
+    )
+    # Synthetic canary credentials (dctk_…) the sensor found in the raw request: proof that bait came back.
+    canary_hits: list[Annotated[str, StringConstraints(pattern=r"^dctk_[A-Za-z0-9]{24}$")]] = Field(
+        default_factory=list, max_length=20
+    )
+    # SHA-256 of credential-like values in the raw request (typed honeytokens). Never the values themselves.
+    credential_fingerprints: list[Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]] = Field(
+        default_factory=list, max_length=40
+    )
+    schema_version: str = "1.3.0"
 
     def sanitized_copy(self) -> "DeceptionEvent":
         """Return a copy with sensitive keys and auth headers redacted."""

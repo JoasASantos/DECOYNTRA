@@ -1,0 +1,172 @@
+{
+  "uid": "decoyntra-overview",
+  "title": "DECOYNTRA Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "decoyntra"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Ingested events / min (by severity)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "decoyntra-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (severity) (increase(decoyntra_ingested_events_total[1m]))",
+          "legendFormat": "{{severity}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "decoyntra-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "SENTINEL alerts / min (by rule)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "decoyntra-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (rule_id) (increase(decoyntra_sentinel_alerts_total[1m]))",
+          "legendFormat": "{{rule_id}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "decoyntra-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Active WebSocket connections",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "decoyntra-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "decoyntra_active_websocket_connections",
+          "legendFormat": "",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "decoyntra-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Runtime decoy hits / min (by template)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "decoyntra-prom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 8,
+        "w": 18,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (template_id) (increase(decoyntra_runtime_hits_total[1m]))",
+          "legendFormat": "{{template_id}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "decoyntra-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Events by category (1h)",
+      "type": "barchart",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "decoyntra-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (category) (increase(decoyntra_ingested_events_total[1h]))",
+          "legendFormat": "{{category}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "decoyntra-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Scrape targets up",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "decoyntra-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "up",
+          "legendFormat": "{{job}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "decoyntra-prom"
+          }
+        }
+      ]
+    }
+  ]
+}

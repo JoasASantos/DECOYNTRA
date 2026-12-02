@@ -1,36 +1,122 @@
 @import "tailwindcss";
 
+/*
+  DECOYNTRA design tokens.
+  Colour rule: cool = ours (lures, actions, navigation). Warm "heat" = theirs (adversary activity, severity,
+  attribution). Never use the heat ramp for decoration — it always means "an attacker did this".
+*/
 @layer base {
   :root {
-    --bg-canvas: #f8fafc;
+    --bg-canvas: #f5f6fa;
     --bg-surface: #ffffff;
-    --bg-elevated: #f1f5f9;
-    --border-subtle: #e2e8f0;
-    --text-primary: #0f172a;
-    --text-muted: #64748b;
-    --accent-primary: #0d9488;
-    --accent-soft: rgba(13, 148, 136, 0.1);
+    --bg-elevated: #eef0f6;
+    --border-subtle: #dfe2eb;
+    --border-strong: #c9cedb;
+    --text-primary: #121521;
+    --text-muted: #5f6679;
+    --accent-primary: #4b57d6;
+    --accent-contrast: #ffffff;
+    --accent-soft: rgba(75, 87, 214, 0.1);
+    --ok: #138a63;
+    --heat-1: #d97a06;
+    --heat-2: #e23656;
+    --heat-3: #9b2fd6;
+    --heat-soft: rgba(226, 54, 86, 0.08);
+    --focus-ring: rgba(75, 87, 214, 0.45);
+    --radius-shell: 14px;
+    --radius-inner: 10px;
+    --radius-chip: 6px;
   }
 
   html.dark {
-    --bg-canvas: #090e17;
-    --bg-surface: #111b29;
-    --bg-elevated: #162234;
-    --border-subtle: #1e293b;
-    --text-primary: #f1f5f9;
-    --text-muted: #94a3b8;
-    --accent-primary: #4ce8ca;
-    --accent-soft: rgba(76, 232, 202, 0.12);
+    --bg-canvas: #0d1017;
+    --bg-surface: #131722;
+    --bg-elevated: #1a1f2d;
+    --border-subtle: #252b3b;
+    --border-strong: #343b4f;
+    --text-primary: #e7e9f0;
+    --text-muted: #8b93a7;
+    --accent-primary: #8c9bff;
+    --accent-contrast: #0d1017;
+    --accent-soft: rgba(140, 155, 255, 0.12);
+    --ok: #52d6a8;
+    --heat-1: #ffb547;
+    --heat-2: #ff5d73;
+    --heat-3: #c44bff;
+    --heat-soft: rgba(255, 93, 115, 0.09);
+    --focus-ring: rgba(140, 155, 255, 0.55);
+  }
+
+  html {
+    font-size: 14px;
   }
 
   body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-feature-settings: "ss01", "cv11";
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    transition: background-color 150ms ease, color 150ms ease;
+    -webkit-font-smoothing: antialiased;
   }
 
-  code, pre, .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  h1, h2, h3 {
+    letter-spacing: -0.012em;
   }
+
+  code, pre, kbd, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-feature-settings: "zero";
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .heat-gradient {
+    background-image: linear-gradient(90deg, var(--heat-1), var(--heat-2) 55%, var(--heat-3));
+  }
+  .heat-text {
+    background-image: linear-gradient(90deg, var(--heat-1), var(--heat-2) 55%, var(--heat-3));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }

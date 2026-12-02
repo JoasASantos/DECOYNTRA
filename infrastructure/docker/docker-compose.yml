@@ -6,8 +6,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-decoyntra}
       POSTGRES_USER: ${POSTGRES_USER:-decoyntra}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-decoyntra_dev_change_me}
+      # Password of decoyntra_app, the role the API and worker use. It cannot bypass Row-Level Security.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-decoyntra_app_dev_change_me}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ../postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+      - ../postgres/app-role.sql:/docker-entrypoint-initdb.d/app-role.sql.inc:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-decoyntra} -d ${POSTGRES_DB:-decoyntra}"]
       interval: 5s
@@ -30,6 +34,24 @@ services:
     networks:
       - control_plane_net
 
+  # Schema and RLS policies are applied by Alembic as the owner; the API never runs DDL.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.api
+    container_name: decoyntra-migrate
+    working_dir: /app/apps/api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      DECOYNTRA_APP_ROLE: decoyntra_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - control_plane_net
+
   api:
     build:
       context: ../..
@@ -37,15 +59,20 @@ services:
     container_name: decoyntra-api
     environment:
       DECOYNTRA_ENV: ${DECOYNTRA_ENV:-development}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      DATABASE_URL: postgresql+psycopg://decoyntra_app:${POSTGRES_APP_PASSWORD:-decoyntra_app_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-change-in-production-32bytes-min}
       SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
       DEPLOYMENT_CONTROLLER_URL: http://deployment-controller:8090
       CORS_ORIGINS: http://localhost:3000,http://localhost:8080
+      # Fernet key for SIEM/TI connector secrets. Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
+      ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}
+      # Shared sensor token: unset = allowed except in production. Set to false once every sensor is enrolled.
+      ALLOW_SHARED_SENSOR_TOKEN: ${ALLOW_SHARED_SENSOR_TOKEN:-}
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     ports:
@@ -60,8 +87,10 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.worker
     container_name: decoyntra-worker
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-decoyntra}:${POSTGRES_PASSWORD:-decoyntra_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
+      DATABASE_URL: postgresql+psycopg://decoyntra_app:${POSTGRES_APP_PASSWORD:-decoyntra_app_dev_change_me}@postgres:5432/${POSTGRES_DB:-decoyntra}
       REDIS_URL: redis://redis:6379/0
+      INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
+      ALLOW_PRIVATE_INTEGRATION_TARGETS: ${ALLOW_PRIVATE_INTEGRATION_TARGETS:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,7 +123,10 @@ services:
     container_name: decoyntra-deception-runtime
     environment:
       CONTROL_PLANE_INGEST_URL: http://api:8000/api/v1/ingest/events
-      SENSOR_ID: runtime-edge-01
+      # Enrolled identity (Settings > Sensors): set both to sign events and bind them to one tenant.
+      SENSOR_ID: ${SENSOR_ID:-runtime-edge-01}
+      SENSOR_SECRET: ${SENSOR_SECRET:-}
+      # Legacy shared token, used only when SENSOR_SECRET is empty (shared multi-tenant runtime).
       SENSOR_SHARED_SECRET: ${SENSOR_SHARED_SECRET:-dev-sensor-shared-secret-change-me}
       CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-dev-controller-token-change-me}
     read_only: true
@@ -132,8 +164,28 @@ services:
     networks:
       - control_plane_net
 
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: decoyntra-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-decoyntra_grafana_change_me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - control_plane_net
+
 volumes:
   postgres_data:
+  grafana_data:
   redis_data:
 
 networks:

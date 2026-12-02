@@ -67,16 +67,21 @@ def sanitize_untrusted_context(text: str) -> str:
 class CortexOrchestrator:
     """Runs recommendation-only analysis using configured LLM provider or deterministic fallback."""
 
-    def get_provider_config(self) -> dict[str, Any]:
-        provider = os.getenv("CORTEX_PROVIDER", "deterministic")
-        model = os.getenv("CORTEX_MODEL", "decoyntra-deterministic-v1")
-        token_budget = int(os.getenv("CORTEX_TOKEN_BUDGET", "2048"))
+    def get_provider_config(self, tenant_override: dict[str, Any] | None = None) -> dict[str, Any]:
+        ov = tenant_override or {}
+        provider = str(ov.get("provider") or os.getenv("CORTEX_PROVIDER", "deterministic"))
+        model = str(ov.get("model") or os.getenv("CORTEX_MODEL", "decoyntra-deterministic-v1"))
+        token_budget = int(ov.get("token_budget") or os.getenv("CORTEX_TOKEN_BUDGET", "2048"))
+        api_key = str(ov.get("api_key") or os.getenv("CORTEX_API_KEY", ""))
+        base_url = str(ov.get("base_url") or os.getenv("CORTEX_BASE_URL", ""))
         return {
             "provider": provider,
             "model": model,
             "token_budget": token_budget,
+            "base_url": base_url,
             "mode": "recommendation_only",
-            "llm_configured": provider in {"openai", "anthropic", "ollama"} and bool(os.getenv("CORTEX_API_KEY") or provider == "ollama"),
+            "llm_configured": provider in {"openai", "anthropic", "ollama"} and (bool(api_key) or provider == "ollama"),
+            "has_api_key": bool(api_key),
             "supported_providers": ["deterministic", "openai", "anthropic", "ollama"],
         }
 
@@ -86,18 +91,20 @@ class CortexOrchestrator:
         alerts: list[dict[str, Any]],
         assets: list[dict[str, Any]],
         agent_name: str = "Response Planning Agent",
+        tenant_override: dict[str, Any] | None = None,
     ) -> CortexAnalysisOutput:
         started = time.perf_counter()
-        cfg = self.get_provider_config()
+        cfg = self.get_provider_config(tenant_override)
+        api_key = str((tenant_override or {}).get("api_key") or os.getenv("CORTEX_API_KEY", ""))
 
         if cfg["llm_configured"] and cfg["provider"] == "openai":
             try:
-                return await self._call_openai_compatible(tenant_id, alerts, assets, agent_name, cfg, started)
+                return await self._call_openai_compatible(tenant_id, alerts, assets, agent_name, cfg, api_key, started)
             except Exception:
                 pass
         elif cfg["llm_configured"] and cfg["provider"] == "anthropic":
             try:
-                return await self._call_anthropic(tenant_id, alerts, assets, agent_name, cfg, started)
+                return await self._call_anthropic(tenant_id, alerts, assets, agent_name, cfg, api_key, started)
             except Exception:
                 pass
         elif cfg["llm_configured"] and cfg["provider"] == "ollama":
@@ -130,10 +137,9 @@ class CortexOrchestrator:
         )
 
     async def _call_openai_compatible(
-        self, tenant_id: str, alerts: list[dict[str, Any]], assets: list[dict[str, Any]], agent_name: str, cfg: dict[str, Any], started: float
+        self, tenant_id: str, alerts: list[dict[str, Any]], assets: list[dict[str, Any]], agent_name: str, cfg: dict[str, Any], api_key: str, started: float
     ) -> CortexAnalysisOutput:
-        base_url = os.getenv("CORTEX_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        api_key = os.getenv("CORTEX_API_KEY", "")
+        base_url = (cfg.get("base_url") or os.getenv("CORTEX_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
         prompt = self._build_safe_prompt(tenant_id, alerts, assets)
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
@@ -164,9 +170,8 @@ class CortexOrchestrator:
             )
 
     async def _call_anthropic(
-        self, tenant_id: str, alerts: list[dict[str, Any]], assets: list[dict[str, Any]], agent_name: str, cfg: dict[str, Any], started: float
+        self, tenant_id: str, alerts: list[dict[str, Any]], assets: list[dict[str, Any]], agent_name: str, cfg: dict[str, Any], api_key: str, started: float
     ) -> CortexAnalysisOutput:
-        api_key = os.getenv("CORTEX_API_KEY", "")
         prompt = self._build_safe_prompt(tenant_id, alerts, assets)
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
@@ -194,7 +199,7 @@ class CortexOrchestrator:
     async def _call_ollama(
         self, tenant_id: str, alerts: list[dict[str, Any]], assets: list[dict[str, Any]], agent_name: str, cfg: dict[str, Any], started: float
     ) -> CortexAnalysisOutput:
-        ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+        ollama_url = (cfg.get("base_url") or os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")).rstrip("/")
         prompt = self._build_safe_prompt(tenant_id, alerts, assets)
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
